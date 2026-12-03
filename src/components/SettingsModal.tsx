@@ -55,10 +55,15 @@ export const SettingsModal = () => {
 
     if (!isOpen) return null;
 
-    const handleAddProvider = (type: 'google' | 'openai-compatible') => {
+    const handleAddProvider = (type: 'google' | 'openai-compatible' | 'anthropic-compatible') => {
+        const defaultNameMap: Record<'google' | 'openai-compatible' | 'anthropic-compatible', string> = {
+            'google': 'Google Gemini',
+            'openai-compatible': 'OpenAI Compatible',
+            'anthropic-compatible': 'Anthropic Compatible',
+        };
         const newProvider: ProviderConfig = {
             id: `${type}-${crypto.randomUUID()}`,
-            name: type === 'google' ? 'Google Gemini' : 'OpenAI Compatible',
+            name: defaultNameMap[type],
             type,
             apiKey: '',
             models: []
@@ -185,6 +190,8 @@ export const SettingsModal = () => {
                                 >
                                     {p.type === 'google' ? (
                                         <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.5v-9l6 4.5-6 4.5z" /></svg>
+                                    ) : p.type === 'anthropic-compatible' ? (
+                                        <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M13.83 5h-3.66L4.5 19h3.12l1.2-3.2h6.36l1.2 3.2h3.12L13.83 5zm-4 8.2L12 7.36l2.17 5.84H9.83z" /></svg>
                                     ) : (
                                         <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z" /></svg>
                                     )}
@@ -222,6 +229,10 @@ export const SettingsModal = () => {
                                     <div className="provider-type-card" onClick={() => handleAddProvider('openai-compatible')}>
                                         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z" /></svg>
                                         <span className="provider-type-name">OpenAI Compatible</span>
+                                    </div>
+                                    <div className="provider-type-card" onClick={() => handleAddProvider('anthropic-compatible')}>
+                                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.83 5h-3.66L4.5 19h3.12l1.2-3.2h6.36l1.2 3.2h3.12L13.83 5zm-4 8.2L12 7.36l2.17 5.84H9.83z" /></svg>
+                                        <span className="provider-type-name">Anthropic Compatible</span>
                                     </div>
                                 </div>
                             </div>
@@ -288,7 +299,7 @@ export const SettingsModal = () => {
                                         placeholder="输入 API Key"
                                     />
                                 </div>
-                                {selectedProvider.type === 'openai-compatible' && (
+                                {(selectedProvider.type === 'openai-compatible' || selectedProvider.type === 'anthropic-compatible') && (
                                     <>
                                         <div className="settings-form-group">
                                             <label>接口地址 (选填)</label>
@@ -297,8 +308,15 @@ export const SettingsModal = () => {
                                                 className="settings-input"
                                                 value={selectedProvider.baseUrl || ''}
                                                 onChange={(e) => updateProvider(selectedProvider.id, { baseUrl: e.target.value })}
-                                                placeholder="https://api.openai.com/v1"
+                                                placeholder={selectedProvider.type === 'anthropic-compatible' ? 'https://api.anthropic.com' : 'https://api.openai.com/v1'}
                                             />
+                                            {selectedProvider.type === 'anthropic-compatible' && (
+                                                <div className="quick-add-models" style={{ marginTop: '0.25rem' }}>
+                                                    <span className="quick-add-tag" onClick={() => updateProvider(selectedProvider.id, { baseUrl: 'https://api.minimax.cn/anthropic' })}>MiniMax (国内)</span>
+                                                    <span className="quick-add-tag" onClick={() => updateProvider(selectedProvider.id, { baseUrl: 'https://api.minimax.io/anthropic' })}>MiniMax (国际)</span>
+                                                    <span className="quick-add-tag" onClick={() => updateProvider(selectedProvider.id, { baseUrl: 'https://api.anthropic.com' })}>Anthropic 官方</span>
+                                                </div>
+                                            )}
                                         </div>
                                         <div className="settings-form-group">
                                             <label>自定义请求参数 (JSON 格式, 选填)</label>
@@ -307,7 +325,9 @@ export const SettingsModal = () => {
                                                 style={{ fontFamily: 'var(--font-family-mono)', fontSize: '0.85rem', resize: 'vertical' }}
                                                 value={selectedProvider.customBodyParams || ''}
                                                 onChange={(e) => updateProvider(selectedProvider.id, { customBodyParams: e.target.value })}
-                                                placeholder='例如: {"thinking": {"type": "enabled"}, "max_tokens": 8000}'
+                                                placeholder={selectedProvider.type === 'anthropic-compatible'
+                                                    ? '例如: {"output_config": {"effort": "high"}, "max_tokens": 16384}'
+                                                    : '例如: {"thinking": {"type": "enabled"}, "max_tokens": 8000}'}
                                                 rows={3}
                                             />
                                         </div>
@@ -408,6 +428,15 @@ export const SettingsModal = () => {
                                                 <span className="quick-add-tag" onClick={() => { setNewModelId('gpt-4o'); setNewModelName('GPT-4o'); }}>+ GPT-4o</span>
                                                 <span className="quick-add-tag" onClick={() => { setNewModelId('gpt-4-turbo'); setNewModelName('GPT-4 Turbo'); }}>+ GPT-4 Turbo</span>
                                                 <span className="quick-add-tag" onClick={() => { setNewModelId('claude-3-5-sonnet-latest'); setNewModelName('Claude 3.5 Sonnet'); }}>+ Claude 3.5 Sonnet</span>
+                                            </div>
+                                        )}
+                                        {!editingModelId && selectedProvider.type === 'anthropic-compatible' && (
+                                            <div className="quick-add-models">
+                                                <span className="quick-add-tag" onClick={() => { setNewModelId('MiniMax-M4'); setNewModelName('MiniMax M4'); }}>+ MiniMax M4</span>
+                                                <span className="quick-add-tag" onClick={() => { setNewModelId('MiniMax-M3.1-Flash'); setNewModelName('MiniMax M3.1 Flash'); }}>+ MiniMax M3.1 Flash</span>
+                                                <span className="quick-add-tag" onClick={() => { setNewModelId('MiniMax-M3'); setNewModelName('MiniMax M3'); }}>+ MiniMax M3</span>
+                                                <span className="quick-add-tag" onClick={() => { setNewModelId('claude-opus-4-6'); setNewModelName('Claude Opus 4.6'); }}>+ Claude Opus 4.6</span>
+                                                <span className="quick-add-tag" onClick={() => { setNewModelId('claude-sonnet-4-6'); setNewModelName('Claude Sonnet 4.6'); }}>+ Claude Sonnet 4.6</span>
                                             </div>
                                         )}
                                     </div>

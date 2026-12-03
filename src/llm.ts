@@ -33,7 +33,8 @@ export async function* streamGenerateContent(
             config.tools = [{ googleSearch: {} }];
         }
         if (thinkingLevel) {
-            config.thinkingConfig = { thinkingLevel };
+            const geminiLevel = (thinkingLevel === 'XHIGH' || thinkingLevel === 'MAX') ? 'HIGH' : thinkingLevel;
+            config.thinkingConfig = { thinkingLevel: geminiLevel };
         }
         if (signal) {
             config.abortSignal = signal;
@@ -198,6 +199,238 @@ export async function* streamGenerateContent(
                             if (content || chunkResult.usage) yield chunkResult;
                         } catch (e) {
                             console.error("Error parsing SSE:", e);
+                        }
+                    }
+                }
+            }
+        } finally {
+            if (signal) {
+                signal.removeEventListener('abort', onAbort);
+            }
+        }
+    } else if (provider.type === 'anthropic-compatible') {
+        const baseUrl = (provider.baseUrl || 'https://api.anthropic.com').trim().replace(/\/+$/, '');
+        let url: string;
+        if (baseUrl.endsWith('/v1/messages') || baseUrl.endsWith('/messages')) {
+            url = baseUrl;
+        } else if (baseUrl.endsWith('/v1')) {
+            url = `${baseUrl}/messages`;
+        } else {
+            url = `${baseUrl}/v1/messages`;
+        }
+
+        const anthropicMessages: Array<{ role: 'user' | 'assistant'; content: any }> = [];
+
+        for (const m of messages) {
+            const role: 'user' | 'assistant' = m.role === 'model' ? 'assistant' : 'user';
+            const hasAttachments = m.parts.some(p => p.inlineData);
+
+            let content: any;
+            if (!hasAttachments) {
+                content = m.parts.map(p => p.text || '').join('');
+                if (!content) continue;
+            } else {
+                const contentBlocks: any[] = [];
+                for (const p of m.parts) {
+                    if (p.inlineData) {
+                        if (p.inlineData.mimeType.startsWith('image/')) {
+                            contentBlocks.push({
+                                type: 'image',
+                                source: {
+                                    type: 'base64',
+                                    media_type: p.inlineData.mimeType,
+                                    data: p.inlineData.data,
+                                }
+                            });
+                        } else if (p.inlineData.mimeType === 'application/pdf') {
+                            contentBlocks.push({
+                                type: 'document',
+                                source: {
+                                    type: 'base64',
+                                    media_type: 'application/pdf',
+                                    data: p.inlineData.data,
+                                }
+                            });
+                        } else {
+                            console.warn(`Anthropic compatible provider ignores unsupported attachment: ${p.inlineData.name || 'file'}`);
+                        }
+                    }
+                    if (p.text) {
+                        contentBlocks.push({ type: 'text', text: p.text });
+                    }
+                }
+                if (contentBlocks.length === 0) continue;
+                content = contentBlocks;
+            }
+
+            // Anthropic requires alternating user/assistant roles; merge consecutive same-role messages
+            const prev = anthropicMessages[anthropicMessages.length - 1];
+            if (prev && prev.role === role) {
+                const prevBlocks = Array.isArray(prev.content)
+                    ? prev.content
+                    : [{ type: 'text', text: prev.content }];
+                const nextBlocks = Array.isArray(content)
+                    ? content
+                    : [{ type: 'text', text: content }];
+                prev.content = [...prevBlocks, ...nextBlocks];
+            } else {
+                anthropicMessages.push({ role, content });
+            }
+        }
+
+        const bodyPayload: any = {
+            model: modelId,
+            max_tokens: 16384,
+            messages: anthropicMessages,
+            stream: true,
+        };
+
+        if (systemInstruction) {
+            bodyPayload.system = systemInstruction;
+        }
+
+        if (thinkingLevel) {
+            const effortMap: Record<string, string> = {
+                MINIMAL: 'low',
+                LOW: 'low',
+                MEDIUM: 'medium',
+                HIGH: 'high',
+                XHIGH: 'xhigh',
+                MAX: 'max',
+            };
+            const effort = effortMap[thinkingLevel];
+            if (effort) {
+                bodyPayload.output_config = { effort };
+            }
+        }
+
+        // Merge custom body parameters from provider settings if present
+        if (provider.customBodyParams) {
+            try {
+                const parsedParams = JSON.parse(provider.customBodyParams);
+                Object.assign(bodyPayload, parsedParams);
+            } catch (e) {
+                console.error("Failed to parse customBodyParams JSON:", e);
+            }
+        }
+
+        let fetchUrl: string;
+        let fetchHeaders: Record<string, string>;
+
+        if (provider.useProxy) {
+            fetchUrl = '/api/proxy';
+            fetchHeaders = {
+                'Content-Type': 'application/json',
+                'x-target-url': url,
+                'x-api-key': provider.apiKey,
+                'x-auth-mode': 'anthropic',
+                'anthropic-version': '2023-06-01',
+            };
+        } else {
+            fetchUrl = url;
+            fetchHeaders = {
+                'Content-Type': 'application/json',
+                'x-api-key': provider.apiKey,
+                'anthropic-version': '2023-06-01',
+            };
+            try {
+                const host = new URL(url).hostname;
+                if (host === 'api.anthropic.com' || host.endsWith('.anthropic.com')) {
+                    fetchHeaders['anthropic-dangerous-direct-browser-access'] = 'true';
+                }
+            } catch {
+                // ignore invalid URL parse
+            }
+        }
+
+        const response = await fetch(fetchUrl, {
+            method: 'POST',
+            headers: fetchHeaders,
+            body: JSON.stringify(bodyPayload),
+            signal
+        });
+
+        if (!response.ok) {
+            const err = await response.text();
+            throw new Error(`API Error: ${response.status} ${response.statusText} - ${err}`);
+        }
+
+        if (!response.body) throw new Error("No response body");
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let inputTokens = 0;
+        let outputTokens = 0;
+
+        const onAbort = () => {
+            try {
+                reader.cancel();
+            } catch (e) {
+                // ignore
+            }
+        };
+        if (signal) {
+            signal.addEventListener('abort', onAbort);
+        }
+
+        try {
+            while (true) {
+                if (signal?.aborted) break;
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop() || '';
+
+                for (const line of lines) {
+                    const trimmed = line.trim();
+                    if (!trimmed || !trimmed.startsWith('data:')) continue;
+                    const data = trimmed.slice(5).trim();
+                    if (!data || data === '[DONE]') continue;
+                    try {
+                        const json = JSON.parse(data);
+                        if (json.type === 'error') {
+                            throw new Error(json.error?.message || JSON.stringify(json.error || json));
+                        }
+                        if (json.type === 'message_start') {
+                            const u = json.message?.usage;
+                            if (u) {
+                                inputTokens = (u.input_tokens || 0)
+                                    + (u.cache_creation_input_tokens || 0)
+                                    + (u.cache_read_input_tokens || 0);
+                                if (typeof u.output_tokens === 'number') {
+                                    outputTokens = u.output_tokens;
+                                }
+                            }
+                        } else if (json.type === 'content_block_delta') {
+                            if (json.delta?.type === 'text_delta' && json.delta.text) {
+                                yield { text: json.delta.text };
+                            }
+                        } else if (json.type === 'message_delta') {
+                            if (json.usage) {
+                                if (typeof json.usage.input_tokens === 'number') {
+                                    inputTokens = json.usage.input_tokens;
+                                }
+                                if (typeof json.usage.output_tokens === 'number') {
+                                    outputTokens = json.usage.output_tokens;
+                                }
+                                yield {
+                                    text: '',
+                                    usage: {
+                                        promptTokens: inputTokens,
+                                        completionTokens: outputTokens,
+                                        totalTokens: inputTokens + outputTokens,
+                                    }
+                                };
+                            }
+                        }
+                    } catch (e: any) {
+                        if (e instanceof SyntaxError) {
+                            console.error("Error parsing Anthropic SSE:", e);
+                        } else {
+                            throw e;
                         }
                     }
                 }

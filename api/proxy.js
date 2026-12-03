@@ -12,6 +12,9 @@ export default async function handler(req, res) {
   const targetUrl = req.headers['x-target-url'];
   const apiKey = req.headers['x-api-key'];
   const googApiKey = req.headers['x-goog-api-key'];
+  const authMode = req.headers['x-auth-mode'];
+  const anthropicVersion = req.headers['anthropic-version'];
+  const anthropicBeta = req.headers['anthropic-beta'];
 
   if (!targetUrl) {
     return res.status(400).json({ error: 'Missing x-target-url header' });
@@ -19,11 +22,21 @@ export default async function handler(req, res) {
 
   try {
     const headers = { 'Content-Type': 'application/json' };
-    if (apiKey) {
-      headers['Authorization'] = `Bearer ${apiKey}`;
-    }
-    if (googApiKey) {
-      headers['x-goog-api-key'] = googApiKey;
+    if (authMode === 'anthropic') {
+      if (apiKey) {
+        headers['x-api-key'] = apiKey;
+      }
+      headers['anthropic-version'] = anthropicVersion || '2023-06-01';
+      if (anthropicBeta) {
+        headers['anthropic-beta'] = anthropicBeta;
+      }
+    } else {
+      if (apiKey) {
+        headers['Authorization'] = `Bearer ${apiKey}`;
+      }
+      if (googApiKey) {
+        headers['x-goog-api-key'] = googApiKey;
+      }
     }
 
     const upstream = await fetch(targetUrl, {
@@ -39,6 +52,9 @@ export default async function handler(req, res) {
     res.status(upstream.status);
 
     // Stream the response body
+    if (!upstream.body) {
+      return res.end();
+    }
     const reader = upstream.body.getReader();
     try {
       while (true) {

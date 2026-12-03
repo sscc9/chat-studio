@@ -302,30 +302,49 @@ export const ConfigPanel = () => {
                                         )}
                                     </div>
                                 </div>
-                                {allModels.find(m => m.id === model)?.providerType === 'google' && (
-                                    <div className="config-item">
-                                        <label>思考等级</label>
-                                        <div className="thinking-level-toggle">
-                                            {([
-                                                { value: '', label: '默认', title: '按模型默认策略思考' },
-                                                { value: 'MINIMAL', label: '极低', title: '极低思考量 (Minimal)' },
-                                                { value: 'LOW', label: '低', title: '低思考量 (Low)' },
-                                                { value: 'MEDIUM', label: '中', title: '中等思考量 (Medium)' },
-                                                { value: 'HIGH', label: '高', title: '深度思考 (High)' },
-                                            ] as const).map(opt => (
-                                                <button
-                                                    key={opt.value}
-                                                    className={`thinking-level-btn ${thinkingLevel === opt.value ? 'active' : ''}`}
-                                                    onClick={() => handleConfigChange({ thinkingLevel: opt.value })}
-                                                    title={opt.title}
-                                                    aria-pressed={thinkingLevel === opt.value}
-                                                >
-                                                    {opt.label}
-                                                </button>
-                                            ))}
+                                {(() => {
+                                    const currentProviderType = allModels.find(m => m.id === model)?.providerType;
+                                    if (currentProviderType !== 'google' && currentProviderType !== 'anthropic-compatible') {
+                                        return null;
+                                    }
+                                    const options = currentProviderType === 'google'
+                                        ? ([
+                                            { value: '', label: '默认', title: '按模型默认策略思考' },
+                                            { value: 'MINIMAL', label: '极低', title: '极低思考量 (Minimal)' },
+                                            { value: 'LOW', label: '低', title: '低思考量 (Low)' },
+                                            { value: 'MEDIUM', label: '中', title: '中等思考量 (Medium)' },
+                                            { value: 'HIGH', label: '高', title: '深度思考 (High)' },
+                                        ] as const)
+                                        : ([
+                                            { value: '', label: '默认', title: '按模型默认思考深度（MiniMax M4 默认 max）' },
+                                            { value: 'LOW', label: '低', title: '低思考深度 (low)' },
+                                            { value: 'MEDIUM', label: '中', title: '中等思考深度 (medium)' },
+                                            { value: 'HIGH', label: '高', title: '高思考深度 (high)' },
+                                            { value: 'XHIGH', label: '超高', title: '超高思考深度 (xhigh)' },
+                                            { value: 'MAX', label: '最大', title: '最大思考深度 (max)' },
+                                        ] as const);
+                                    const effectiveThinkingLevel = currentProviderType === 'google'
+                                        ? ((thinkingLevel === 'XHIGH' || thinkingLevel === 'MAX') ? 'HIGH' : thinkingLevel)
+                                        : (thinkingLevel === 'MINIMAL' ? 'LOW' : thinkingLevel);
+                                    return (
+                                        <div className="config-item">
+                                            <label>思考等级</label>
+                                            <div className="thinking-level-toggle">
+                                                {options.map(opt => (
+                                                    <button
+                                                        key={opt.value}
+                                                        className={`thinking-level-btn ${effectiveThinkingLevel === opt.value ? 'active' : ''}`}
+                                                        onClick={() => handleConfigChange({ thinkingLevel: opt.value })}
+                                                        title={opt.title}
+                                                        aria-pressed={effectiveThinkingLevel === opt.value}
+                                                    >
+                                                        {opt.label}
+                                                    </button>
+                                                ))}
+                                            </div>
                                         </div>
-                                    </div>
-                                )}
+                                    );
+                                })()}
                                 <div className="config-item">
                                     <label htmlFor="system-instruction">系统提示词</label>
                                     <div

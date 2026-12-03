@@ -520,16 +520,17 @@
 
 .thinking-level-btn {
     flex: 1;
+    min-width: 0;
     background-color: transparent;
     border: none;
-    padding: 6px 4px;
+    padding: 6px 2px;
     border-radius: var(--radius-sm);
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
     color: var(--text-secondary);
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     font-family: inherit;
     transition: all 0.2s ease;
     white-space: nowrap;

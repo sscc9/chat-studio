@@ -60,7 +60,7 @@ export interface SystemPrompt {
     text: string;
 }
 
-export type ThinkingLevelOption = '' | 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH';
+export type ThinkingLevelOption = '' | 'MINIMAL' | 'LOW' | 'MEDIUM' | 'HIGH' | 'XHIGH' | 'MAX';
 
 export interface ChatConfig {
     systemInstruction?: string;
@@ -77,7 +77,7 @@ export interface ModelConfig {
 export interface ProviderConfig {
     id: string;
     name: string;
-    type: 'google' | 'openai-compatible';
+    type: 'google' | 'openai-compatible' | 'anthropic-compatible';
     apiKey: string;
     baseUrl?: string;
     models: ModelConfig[];
