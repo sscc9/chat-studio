@@ -3,110 +3,111 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useRef } from "react";
+import React, { useMemo, useCallback } from "react";
 import type { MessagePart } from '../types';
-import { marked } from 'marked';
+import { Marked, Renderer } from 'marked';
+import type { Tokens } from 'marked';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js';
 
-// Configure marked options
-marked.setOptions({ breaks: true, gfm: true });
+const COPY_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" /></svg>`;
+const CHECK_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z" /></svg>`;
 
-export const MessageContent = React.memo(({ parts }: {parts: MessagePart[]}) => {
-  const containerRef = useRef<HTMLDivElement>(null);
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
-  useEffect(() => {
-    if (!containerRef.current) return;
+const customRenderer = new Renderer();
 
-    const preElements = containerRef.current.querySelectorAll('pre');
-    preElements.forEach((pre) => {
-      // Check if already wrapped
-      if (pre.parentElement?.classList.contains('code-block-wrapper')) return;
+customRenderer.code = function ({ text, lang }: Tokens.Code): string {
+  const language = (lang || '').trim().split(/\s+/)[0];
+  let highlighted: string;
+  let langClass = '';
 
-      // Create wrapper
-      const wrapper = document.createElement('div');
-      wrapper.className = 'code-block-wrapper';
-      pre.parentNode?.insertBefore(wrapper, pre);
+  if (language && hljs.getLanguage(language)) {
+    try {
+      highlighted = hljs.highlight(text, { language, ignoreIllegals: true }).value;
+      langClass = ` language-${escapeHtml(language)}`;
+    } catch {
+      highlighted = escapeHtml(text);
+    }
+  } else {
+    highlighted = escapeHtml(text);
+  }
 
-      const button = document.createElement('button');
-      button.className = 'copy-code-btn';
-      button.title = '复制代码';
-      // MDI content-copy icon path
-      button.innerHTML = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
-          <path d="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" />
-        </svg>
-      `;
+  return `<div class="code-block-wrapper"><button type="button" class="copy-code-btn" title="复制代码">${COPY_ICON_SVG}</button><pre><code class="hljs${langClass}">${highlighted}</code></pre></div>\n`;
+};
 
-      button.onclick = async () => {
-        const code = pre.querySelector('code');
-        if (code) {
-          try {
-            await navigator.clipboard.writeText(code.innerText);
-            
-            // Visual feedback
-            button.classList.add('copied');
-            const originalHTML = button.innerHTML;
-            // MDI check icon path
-            button.innerHTML = `
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z" />
-              </svg>
-            `;
+const defaultTableRenderer = Renderer.prototype.table;
+customRenderer.table = function (token: Tokens.Table): string {
+  const tableHtml = defaultTableRenderer.call(this, token);
+  return `<div class="table-scroll-wrapper">${tableHtml}</div>\n`;
+};
 
-            // Simple toast
-            let toast = document.querySelector('.code-copy-toast') as HTMLElement;
-            if (!toast) {
-              toast = document.createElement('div');
-              toast.className = 'toast code-copy-toast';
-              document.body.appendChild(toast);
-            }
-            toast.innerText = '已复制到剪贴板';
-            toast.classList.add('show');
-            
-            setTimeout(() => {
-              button.classList.remove('copied');
-              button.innerHTML = originalHTML;
-              toast.classList.remove('show');
-            }, 2000);
-          } catch (err) {
-            console.error('Failed to copy: ', err);
-          }
-        }
-      };
+const markedInstance = new Marked({
+  breaks: true,
+  gfm: true,
+  renderer: customRenderer,
+});
 
-      wrapper.appendChild(button);
-      wrapper.appendChild(pre);
+const MarkdownPart = React.memo(({ text }: { text: string }) => {
+  const cleanHtml = useMemo(() => {
+    const rawHtml = markedInstance.parse(text) as string;
+    return DOMPurify.sanitize(rawHtml, {
+      ADD_TAGS: ['button', 'svg', 'path'],
+      ADD_ATTR: ['viewBox', 'fill', 'xmlns', 'width', 'height', 'd', 'title', 'type'],
+    });
+  }, [text]);
 
-      // Apply syntax highlighting
-      const code = pre.querySelector('code');
-      if (code) {
-        try {
-          hljs.highlightElement(code);
-        } catch (e) {
-          console.error('Highlighting failed', e);
-        }
+  return <div className="prose" dangerouslySetInnerHTML={{ __html: cleanHtml }} />;
+});
+
+export const MessageContent = React.memo(({ parts }: { parts: MessagePart[] }) => {
+  const handleClick = useCallback(async (e: React.MouseEvent<HTMLDivElement>) => {
+    const button = (e.target as HTMLElement).closest('.copy-code-btn') as HTMLButtonElement | null;
+    if (!button) return;
+
+    const wrapper = button.closest('.code-block-wrapper');
+    const code = wrapper?.querySelector('pre code') as HTMLElement | null;
+    if (!code) return;
+
+    try {
+      await navigator.clipboard.writeText(code.innerText);
+
+      button.classList.add('copied');
+      button.innerHTML = CHECK_ICON_SVG;
+
+      let toast = document.querySelector('.code-copy-toast') as HTMLElement;
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.className = 'toast code-copy-toast';
+        document.body.appendChild(toast);
       }
-    });
+      toast.innerText = '已复制到剪贴板';
+      toast.classList.add('show');
 
-    // Wrap tables in a scroll container for mobile horizontal scrolling
-    const tables = containerRef.current.querySelectorAll('table');
-    tables.forEach((table) => {
-      if (table.parentElement?.classList.contains('table-scroll-wrapper')) return;
-      const wrapper = document.createElement('div');
-      wrapper.className = 'table-scroll-wrapper';
-      table.parentNode?.insertBefore(wrapper, table);
-      wrapper.appendChild(table);
-    });
-  }, [parts]);
+      window.setTimeout(() => {
+        if (button.isConnected) {
+          button.classList.remove('copied');
+          button.innerHTML = COPY_ICON_SVG;
+        }
+        toast.classList.remove('show');
+      }, 2000);
+    } catch (err) {
+      console.error('Failed to copy: ', err);
+    }
+  }, []);
 
   return (
-    <div ref={containerRef}>
+    <div onClick={handleClick}>
       {parts.map((part, partIndex) => {
         if (part.text) {
-          const rawHtml = marked.parse(part.text) as string;
-          const cleanHtml = DOMPurify.sanitize(rawHtml);
-          return <div key={partIndex} className="prose" dangerouslySetInnerHTML={{ __html: cleanHtml }} />;
+          return <MarkdownPart key={partIndex} text={part.text} />;
         }
         if (part.inlineData) {
           const src = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;

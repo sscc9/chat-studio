@@ -12,6 +12,7 @@
   position: relative;
   /* For welcome container positioning */
   overflow-y: auto;
+  overflow-anchor: none;
   /* --- Always-visible Elegant Scrollbar --- */
   scrollbar-width: thin;
   scrollbar-color: var(--border-color) transparent;
@@ -28,6 +29,7 @@
   pointer-events: none;
   flex-shrink: 0;
   width: 100%;
+  transform: translateZ(0);
 }
 
 .top-scroll-fog {

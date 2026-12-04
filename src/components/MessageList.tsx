@@ -31,7 +31,13 @@ export const MessageList = () => {
         const el = chatMessagesRef.current;
         if (!el) return;
 
-        el.scrollTop = el.scrollHeight;
+        const targetScrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
+        if (Math.abs(el.scrollTop - targetScrollTop) <= 1) {
+            lastScrollTop.current = el.scrollTop;
+            return;
+        }
+
+        el.scrollTop = targetScrollTop;
         lastScrollTop.current = el.scrollTop;
     }, [chatMessagesRef]);
 
@@ -40,12 +46,13 @@ export const MessageList = () => {
         if (!el) return;
 
         const currentScrollTop = el.scrollTop;
-        const isScrollingUp = currentScrollTop < lastScrollTop.current;
+        // Ignore tiny subpixel/layout jitter (< 4px) so auto-scroll doesn't erroneously pause
+        const isScrollingUp = lastScrollTop.current - currentScrollTop > 4;
 
         // Logic: 
         // 1. If user scrolls UP, disable auto-scroll.
         // 2. If user is AT THE BOTTOM, enable auto-scroll.
-        const isAtBottom = Math.abs(el.scrollHeight - currentScrollTop - el.clientHeight) < 10;
+        const isAtBottom = el.scrollHeight - currentScrollTop - el.clientHeight <= 24;
 
         if (isScrollingUp) {
             autoScrollEnabled.current = false;
@@ -55,6 +62,11 @@ export const MessageList = () => {
 
         lastScrollTop.current = currentScrollTop;
     }, [chatMessagesRef]);
+
+    // Reset auto-scroll when switching to another chat
+    useEffect(() => {
+        autoScrollEnabled.current = true;
+    }, [currentChat?.id]);
 
     // Effect to attach and clean up the scroll event listener.
     useEffect(() => {

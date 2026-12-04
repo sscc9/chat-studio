@@ -86,58 +86,97 @@ export const streamAndGetResponseAtom = atom(null, (get, set, { chat, contents, 
             let allGroundingChunks: any[] = [];
             let lastUsage: TokenUsage | undefined;
             let renameTriggered = false;
-            for await (const chunk of stream) {
-                if (activeRequestRef.current !== requestId) break;
+            let rafId: number | null = null;
+            let hasPendingUpdate = false;
 
-                text += (chunk.text || "");
-
-                if (chunk.groundingChunks) {
-                    const newChunks = chunk.groundingChunks;
-                    newChunks.forEach((newChunk: any) => {
-                        if (newChunk.web?.uri && !allGroundingChunks.some(existing => existing.web?.uri === newChunk.web?.uri)) {
-                            allGroundingChunks.push(newChunk);
-                        }
-                    });
+            const flushStreamUpdate = (isFinal = false) => {
+                if (rafId !== null) {
+                    window.cancelAnimationFrame(rafId);
+                    rafId = null;
                 }
+                if ((!hasPendingUpdate && !isFinal) || activeRequestRef.current !== requestId) return;
+                hasPendingUpdate = false;
 
-                // Track the latest usage data (typically arrives on the last chunk)
-                if (chunk.usage) {
-                    lastUsage = chunk.usage;
-                }
+                const currentText = text;
+                const currentChunks = allGroundingChunks.length > 0 ? [...allGroundingChunks] : [];
 
                 set(chatsAtom, (prevChats) => prevChats.map((c) => {
                     if (c.id === chat.id) {
                         const newMessages = [...c.messages];
                         const messageToUpdate = { ...newMessages[targetIndex] };
-                        messageToUpdate.parts = [{ text: text }];
-                        messageToUpdate.groundingChunks = allGroundingChunks;
+                        messageToUpdate.parts = [{ text: currentText }];
+                        messageToUpdate.groundingChunks = currentChunks;
+                        if (isFinal && lastUsage) {
+                            messageToUpdate.usage = lastUsage;
+                        }
                         newMessages[targetIndex] = messageToUpdate;
-                        return { ...c, messages: newMessages, updatedAt: Date.now() };
+                        return isFinal
+                            ? { ...c, messages: newMessages, updatedAt: Date.now() }
+                            : { ...c, messages: newMessages };
                     }
                     return c;
                 }));
 
-                // Trigger auto-rename after receiving the first bit of text.
-                if (!renameTriggered && text.trim()) {
+                // Trigger auto-rename after the first bit of text is committed to state.
+                if (!renameTriggered && currentText.trim()) {
                     set(handleAutoRenameChatAtom, chat.id);
                     renameTriggered = true;
                 }
+            };
+
+            const scheduleStreamUpdate = () => {
+                hasPendingUpdate = true;
+                if (rafId === null) {
+                    rafId = window.requestAnimationFrame(() => {
+                        rafId = null;
+                        flushStreamUpdate(false);
+                    });
+                }
+            };
+
+            try {
+                for await (const chunk of stream) {
+                    if (activeRequestRef.current !== requestId) break;
+
+                    let contentChanged = false;
+                    if (chunk.text) {
+                        text += chunk.text;
+                        contentChanged = true;
+                    }
+
+                    if (chunk.groundingChunks) {
+                        const newChunks = chunk.groundingChunks;
+                        newChunks.forEach((newChunk: any) => {
+                            if (newChunk.web?.uri && !allGroundingChunks.some(existing => existing.web?.uri === newChunk.web?.uri)) {
+                                allGroundingChunks.push(newChunk);
+                                contentChanged = true;
+                            }
+                        });
+                    }
+
+                    // Track the latest usage data (typically arrives on the last chunk)
+                    if (chunk.usage) {
+                        lastUsage = chunk.usage;
+                    }
+
+                    if (contentChanged) {
+                        scheduleStreamUpdate();
+                    }
+                }
+            } finally {
+                if (rafId !== null) {
+                    window.cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
             }
+
             if (activeRequestRef.current === requestId) {
-                // Save usage data to the model message
+                // Flush any remaining buffered text + usage data in a single state update
+                flushStreamUpdate(true);
                 if (lastUsage) {
-                    set(chatsAtom, (prevChats) => prevChats.map((c) => {
-                        if (c.id === chat.id) {
-                            const newMessages = [...c.messages];
-                            newMessages[targetIndex] = { ...newMessages[targetIndex], usage: lastUsage };
-                            return { ...c, messages: newMessages };
-                        }
-                        return c;
-                    }));
                     set(tokenCountAtom, lastUsage.totalTokens);
                 }
-                // The original call remains as a fallback for empty streams etc.
-                // handleAutoRenameChatAtom has its own guards so this is safe.
+                // Fallback for empty streams etc. (handleAutoRenameChatAtom has its own guards)
                 set(handleAutoRenameChatAtom, chat.id);
                 resolve(text);
             } else {
