@@ -5,6 +5,7 @@
 
 import React from "react";
 import { useAtom, useSetAtom, useAtomValue } from 'jotai';
+import { Trash2, X } from 'lucide-react';
 import './ActionLogViewerModal.css';
 import {
     currentChatAtom,
@@ -56,15 +57,10 @@ export const ActionLogViewerModal = () => {
                     <h3>"{currentChat?.title}" 的操作日志</h3>
                     <div className="action-log-header-actions">
                         <button onClick={() => handleClearLog()} title="清空所有日志">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-                                <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z" />
-                                <path fillRule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z" />
-                            </svg>
+                            <Trash2 size={16} strokeWidth={1.75} />
                         </button>
                         <button onClick={() => setIsOpen(false)} aria-label="关闭操作日志查看器" title="关闭">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
-                            </svg>
+                            <X size={18} strokeWidth={1.75} />
                         </button>
                     </div>
                 </div>

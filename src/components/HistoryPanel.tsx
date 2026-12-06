@@ -25,6 +25,7 @@ import {
     importFileRefAtom,
 } from '../store';
 import { PlusIcon, TrashIcon } from './Icons';
+import { PanelLeftClose, Upload, Download, Pin } from 'lucide-react';
 
 export const HistoryPanel = () => {
     // Read/Write State
@@ -69,15 +70,15 @@ export const HistoryPanel = () => {
                             aria-label="隐藏历史面板"
                             title="隐藏历史面板"
                         >
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path fillRule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708 .708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0z" /></svg>
+                            <PanelLeftClose size={17} strokeWidth={1.75} />
                         </button>
                         <input type="file" ref={importFileRef} onChange={handleImportFile} accept=".json" style={{ display: 'none' }} />
                         <div className="history-header-utilities">
                             <button className="icon-btn" title="导入数据" onClick={handleImportClick}>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z" /><path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708l3-3z" /></svg>
+                                <Upload size={16} strokeWidth={1.75} />
                             </button>
                             <button className="icon-btn" title="导出所有数据" onClick={handleExportChats}>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z" /><path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z" /></svg>
+                                <Download size={16} strokeWidth={1.75} />
                             </button>
                             <button
                                 className="icon-btn trash-btn"
@@ -122,13 +123,11 @@ export const HistoryPanel = () => {
                                 onClick={(e) => { e.stopPropagation(); handleTogglePin(chat.id); }}
                                 title={chat.isPinned ? "取消置顶" : "置顶对话"}
                             >
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-                                    <path d="M9.828.722a.5.5 0 0 1 .354.146l4.95 4.95a.5.5 0 0 1 0 .707c-.48.48-1.072.588-1.503.588-.177 0-.335-.018-.46-.039l-3.134 3.134a5.927 5.927 0 0 1 .16 1.013c.046.702-.032 1.687-.72 2.375a.5.5 0 0 1-.707 0l-2.829-2.828-3.182 3.182c-.195.195-1.219.902-1.414.707-.195-.195.512-1.22.707-1.414l3.182-3.182-2.828-2.829a.5.5 0 0 1 0-.707c.688-.688 1.673-.767 2.375-.72a5.922 5.922 0 0 1 1.013.16l3.134-3.133a2.772 2.772 0 0 1 -.04-.461c0-.43.108-1.022.589-1.503a.5.5 0 0 1 .353-.146" />
-                                </svg>
+                                <Pin size={14} strokeWidth={1.75} fill={chat.isPinned ? 'currentColor' : 'none'} />
                             </button>
                             {!chat.isPinned && (
                                 <button className="delete-btn" title="删除对话" onClick={(e) => { e.stopPropagation(); handleDeleteChat(chat.id); }}>
-                                    <TrashIcon width={16} height={16} />
+                                    <TrashIcon width={14} height={14} />
                                 </button>
                             )}
                         </div>

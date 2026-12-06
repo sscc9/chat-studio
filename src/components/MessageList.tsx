@@ -5,6 +5,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
+import { Sparkles } from 'lucide-react';
 import { ChatMessage } from './ChatMessage';
 import './MessageList.css';
 import {
@@ -108,6 +109,9 @@ export const MessageList = () => {
             <div className="scroll-fog top-scroll-fog"></div>
             {currentChat?.messages.length === 0 && !isLoading ? (
                 <div className="welcome-container">
+                    <div className="welcome-icon">
+                        <Sparkles size={24} strokeWidth={1.6} />
+                    </div>
                     <h1 className="welcome-title">Chat Studio</h1>
                     <p className="welcome-subtitle">
                         {!isAIReady ? "由于未配置 API Key，应用暂时无法提供服务。" : "您好！今天我能为您做些什么？"}

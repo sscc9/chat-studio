@@ -14,6 +14,17 @@ export default defineConfig(({ mode }) => {
         alias: {
           '@': path.resolve(__dirname, '.'),
         }
-      }
+      },
+      build: {
+        rollupOptions: {
+          output: {
+            manualChunks: {
+              'vendor-react': ['react', 'react-dom', 'jotai'],
+              'vendor-genai': ['@google/genai'],
+              'vendor-markdown': ['marked', 'dompurify', 'highlight.js/lib/core'],
+            },
+          },
+        },
+      },
     };
 });

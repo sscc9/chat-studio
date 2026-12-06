@@ -5,6 +5,21 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
+import {
+    ChevronLeft,
+    ChevronRight,
+    ChevronDown,
+    Home,
+    X,
+    Type,
+    Sparkles,
+    Cpu,
+    Terminal,
+    Plus,
+    Pen,
+    Trash2,
+    Check,
+} from 'lucide-react';
 import { providersAtom, isSettingsModalOpenAtom, allModelsAtom, titleModelIdAtom } from '../store';
 import { ProviderConfig, ModelConfig } from '../types';
 import './SettingsModal.css';
@@ -142,18 +157,14 @@ export const SettingsModal = () => {
                                 title="返回"
                                 style={{ width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, margin: 0, marginRight: '0.4rem', color: 'var(--text-primary)' }}
                             >
-                                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="currentColor" viewBox="0 0 16 16">
-                                    <path fillRule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0z"/>
-                                </svg>
+                                <ChevronLeft size={20} strokeWidth={1.75} />
                             </button>
                         ) : (
                             <div 
                                 className="mobile-only"
                                 style={{ width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, margin: 0, marginRight: '0.4rem', color: 'var(--text-secondary)' }}
                             >
-                                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                                    <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2h-4v-10h-6v10H5a2 2 0 0 1-2-2z"></path>
-                                </svg>
+                                <Home size={19} strokeWidth={1.75} />
                             </div>
                         )}
                         <h3 className="modal-title-desktop">设置</h3>
@@ -163,9 +174,7 @@ export const SettingsModal = () => {
                         </h3>
                     </div>
                     <button className="settings-modal-close-btn" onClick={() => setIsOpen(false)} title="关闭">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
-                        </svg>
+                        <X size={18} strokeWidth={1.75} />
                     </button>
                 </div>
                 <div className={`settings-modal-body ${mobileView === 'detail' ? 'show-detail' : ''}`}>
@@ -175,11 +184,9 @@ export const SettingsModal = () => {
                                 className={`settings-provider-item ${selectedProviderId === 'general' ? 'active' : ''}`}
                                 onClick={() => { setSelectedProviderId('general'); setIsAddingProvider(false); setMobileView('detail'); }}
                             >
-                                <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M5 4v3h5.5v12h3V7H19V4z" /></svg>
+                                <Type size={16} strokeWidth={1.75} />
                                 <span style={{ flexGrow: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>标题生成模型</span>
-                                <svg className="provider-item-chevron mobile-only" viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
-                                    <path d="M9.29 15.88L13.17 12 9.29 8.12a.996.996 0 1 1 1.41-1.41l4.59 4.59c.39.39.39 1.02 0 1.41L10.7 17.3a.996.996 0 0 1-1.41 0c-.38-.39-.39-1.03 0-1.42z"/>
-                                </svg>
+                                <ChevronRight className="provider-item-chevron mobile-only" size={18} strokeWidth={1.75} />
                             </div>
                             <div className="settings-sidebar-divider"></div>
                             {providers.map(p => (
@@ -189,16 +196,14 @@ export const SettingsModal = () => {
                                     onClick={() => { setSelectedProviderId(p.id); setIsAddingProvider(false); setMobileView('detail'); }}
                                 >
                                     {p.type === 'google' ? (
-                                        <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.5v-9l6 4.5-6 4.5z" /></svg>
+                                        <Sparkles size={16} strokeWidth={1.75} />
                                     ) : p.type === 'anthropic-compatible' ? (
-                                        <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M13.83 5h-3.66L4.5 19h3.12l1.2-3.2h6.36l1.2 3.2h3.12L13.83 5zm-4 8.2L12 7.36l2.17 5.84H9.83z" /></svg>
+                                        <Terminal size={16} strokeWidth={1.75} />
                                     ) : (
-                                        <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z" /></svg>
+                                        <Cpu size={16} strokeWidth={1.75} />
                                     )}
                                     <span style={{ flexGrow: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-                                    <svg className="provider-item-chevron mobile-only" viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
-                                        <path d="M9.29 15.88L13.17 12 9.29 8.12a.996.996 0 1 1 1.41-1.41l4.59 4.59c.39.39.39 1.02 0 1.41L10.7 17.3a.996.996 0 0 1-1.41 0c-.38-.39-.39-1.03 0-1.42z"/>
-                                    </svg>
+                                    <ChevronRight className="provider-item-chevron mobile-only" size={18} strokeWidth={1.75} />
                                 </div>
                             ))}
                         </div>
@@ -207,13 +212,9 @@ export const SettingsModal = () => {
                                 className={`add-provider-btn ${isAddingProvider ? 'active' : ''}`} 
                                 onClick={() => { setIsAddingProvider(true); setSelectedProviderId(null); setMobileView('detail'); }}
                             >
-                                <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18">
-                                    <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
-                                </svg>
+                                <Plus size={16} strokeWidth={1.75} />
                                 <span style={{ flexGrow: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>添加模型商</span>
-                                <svg className="provider-item-chevron mobile-only" viewBox="0 0 24 24" fill="currentColor" width="20" height="20">
-                                    <path d="M9.29 15.88L13.17 12 9.29 8.12a.996.996 0 1 1 1.41-1.41l4.59 4.59c.39.39.39 1.02 0 1.41L10.7 17.3a.996.996 0 0 1-1.41 0c-.38-.39-.39-1.03 0-1.42z"/>
-                                </svg>
+                                <ChevronRight className="provider-item-chevron mobile-only" size={18} strokeWidth={1.75} />
                             </button>
                         </div>
                     </div>
@@ -223,15 +224,15 @@ export const SettingsModal = () => {
                                 <h4 style={{ marginBottom: '1.5rem', fontSize: '1.1rem' }}>选择模型商类型</h4>
                                 <div className="provider-type-selection">
                                     <div className="provider-type-card" onClick={() => handleAddProvider('google')}>
-                                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.5v-9l6 4.5-6 4.5z" /></svg>
+                                        <Sparkles size={28} strokeWidth={1.6} />
                                         <span className="provider-type-name">Google Gemini</span>
                                     </div>
                                     <div className="provider-type-card" onClick={() => handleAddProvider('openai-compatible')}>
-                                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z" /></svg>
+                                        <Cpu size={28} strokeWidth={1.6} />
                                         <span className="provider-type-name">OpenAI Compatible</span>
                                     </div>
                                     <div className="provider-type-card" onClick={() => handleAddProvider('anthropic-compatible')}>
-                                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.83 5h-3.66L4.5 19h3.12l1.2-3.2h6.36l1.2 3.2h3.12L13.83 5zm-4 8.2L12 7.36l2.17 5.84H9.83z" /></svg>
+                                        <Terminal size={28} strokeWidth={1.6} />
                                         <span className="provider-type-name">Anthropic Compatible</span>
                                     </div>
                                 </div>
@@ -252,7 +253,7 @@ export const SettingsModal = () => {
                                             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setIsTitleDropdownOpen(prev => !prev); }}
                                         >
                                             <span>{allModels.find(m => m.id === titleModelId)?.name || titleModelId || '未选择'}</span>
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path fillRule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708 .708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z" /></svg>
+                                            <ChevronDown size={15} strokeWidth={1.75} />
                                         </div>
                                         {isTitleDropdownOpen && (
                                             <div className="custom-select-options" role="listbox">
@@ -357,16 +358,10 @@ export const SettingsModal = () => {
                                                 </div>
                                                 <div className="model-item-actions">
                                                     <button className="model-edit-btn" onClick={() => startEditModel(m)} title="编辑">
-                                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-                                                            <path d="M15.502 1.94a.5.5 0 0 1 0 .706L14.459 3.69l-2-2L13.502.646a.5.5 0 0 1 .707 0l1.293 1.293zm-1.75 2.456-2-2L4.939 9.21a.5.5 0 0 0-.121.196l-.805 2.414a.25.25 0 0 0 .316.316l2.414-.805a.5.5 0 0 0 .196-.12l6.813-6.814z"/>
-                                                            <path fillRule="evenodd" d="M1 13.5A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5v-6a.5.5 0 0 0-1 0v6a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5v-11a.5.5 0 0 1 .5-.5H9a.5.5 0 0 0 0-1H2.5A1.5 1.5 0 0 0 1 2.5z"/>
-                                                        </svg>
+                                                        <Pen size={14} strokeWidth={1.75} />
                                                     </button>
                                                     <button className="model-delete-btn" onClick={() => removeModel(selectedProvider.id, m.id)} title="删除">
-                                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-                                                            <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z" />
-                                                            <path fillRule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z" />
-                                                        </svg>
+                                                        <Trash2 size={14} strokeWidth={1.75} />
                                                     </button>
                                                 </div>
                                             </div>
@@ -395,18 +390,14 @@ export const SettingsModal = () => {
                                             <div style={{ display: 'flex', gap: '0.25rem' }}>
                                                 {editingModelId && (
                                                     <button className="icon-btn add-model-cancel-btn" onClick={cancelEditModel} title="取消编辑">
-                                                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
-                                                            <path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
-                                                        </svg>
+                                                        <X size={18} strokeWidth={1.75} />
                                                     </button>
                                                 )}
                                                 <button className="icon-btn add-model-submit-btn" onClick={() => addModel(selectedProvider.id)} disabled={!newModelId} title={editingModelId ? "更新模型" : "添加模型"}>
                                                     {editingModelId ? (
-                                                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z" /></svg>
+                                                        <Check size={18} strokeWidth={2} />
                                                     ) : (
-                                                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 16 16">
-                                                            <path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z" />
-                                                        </svg>
+                                                        <Plus size={18} strokeWidth={2} />
                                                     )}
                                                 </button>
                                             </div>

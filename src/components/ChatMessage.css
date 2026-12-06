@@ -13,14 +13,25 @@
   position: relative;
   border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  padding: 0.75rem 1rem;
+  padding: 0.85rem 1.1rem;
   transition: border-color 0.2s ease-in-out, background-color 0.2s ease-in-out;
   min-width: 0;
   /* Fix for flexbox overflow */
 }
 
-.chat-message:not(.is-editing):hover .message-bubble {
+/* Subtle warm surface for user messages to create clear visual hierarchy against AI responses */
+.chat-message.role-user .message-bubble {
+  background-color: var(--background-secondary);
+  border-color: var(--border-color-subtle);
+}
+
+.chat-message.role-user:not(.is-editing):hover .message-bubble {
   border-color: var(--border-color);
+}
+
+.chat-message.role-model:not(.is-editing):hover .message-bubble {
+  border-color: var(--border-color-subtle);
+  background-color: var(--message-hover-bg);
 }
 
 .chat-message.is-editing .message-bubble {
@@ -29,14 +40,15 @@
 }
 
 .message-header {
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.45rem;
   overflow: hidden;
   /* Align with floated actions menu */
 }
 
 .message-author {
-  font-size: 0.9rem;
-  font-weight: normal;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   color: var(--text-secondary);
 }
 

@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useAtom, useSetAtom } from 'jotai';
+import { ChevronDown, Check, X } from 'lucide-react';
 import './PresetPromptEditorModal.css';
 import {
     isPresetEditorOpenAtom,
@@ -133,7 +134,7 @@ export const PresetPromptEditorModal = () => {
                         <div className="group-selector-wrapper" ref={groupDropdownRef}>
                             <button className={`group-selector-trigger ${isGroupDropdownOpen ? 'is-open' : ''}`} onClick={() => setIsGroupDropdownOpen(o => !o)}>
                                 <span>{groups.find(g => g.id === currentGroupId)?.name || '未分组'}</span>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path fillRule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708 .708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z" /></svg>
+                                <ChevronDown size={15} strokeWidth={1.75} />
                             </button>
                             {isGroupDropdownOpen && (
                                 <div className="group-selector-options">
@@ -147,14 +148,10 @@ export const PresetPromptEditorModal = () => {
                     </div>
                     <div className="preset-prompt-editor-header-actions">
                         <button onClick={() => onSave()} disabled={!text.trim()} title={`保存 (${isMac ? 'Cmd' : 'Ctrl'}+Enter)`}>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z" />
-                            </svg>
+                            <Check size={16} strokeWidth={1.75} />
                         </button>
                         <button onClick={() => onClose()} title="取消 (Esc)">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
-                            </svg>
+                            <X size={16} strokeWidth={1.75} />
                         </button>
                     </div>
                 </div>

@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { useAtom, useSetAtom, useAtomValue } from 'jotai';
+import { X } from 'lucide-react';
 import './SystemPromptEditor.css';
 import {
     isSystemPromptEditorOpenAtom,
@@ -25,9 +26,7 @@ export const SystemPromptEditor = () => {
                 <div className="system-prompt-editor-header">
                     <h3>系统提示词</h3>
                     <button onClick={() => setIsSystemPromptEditorOpen(false)} aria-label="关闭系统提示词编辑器" title="关闭">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z" />
-                        </svg>
+                        <X size={18} strokeWidth={1.75} />
                     </button>
                 </div>
                 <div className="system-prompt-editor-body">
