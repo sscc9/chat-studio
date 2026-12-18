@@ -40,9 +40,24 @@ export async function* streamGenerateContent(
             config.abortSignal = signal;
         }
 
+        const geminiContents = messages.map((m) => ({
+            role: m.role,
+            parts: m.parts.map((p) => {
+                if (p.inlineData) {
+                    return {
+                        inlineData: {
+                            mimeType: p.inlineData.mimeType,
+                            data: p.inlineData.data,
+                        },
+                    };
+                }
+                return p;
+            }),
+        }));
+
         const stream = await ai.models.generateContentStream({
             model: modelId,
-            contents: messages as any,
+            contents: geminiContents as any,
             config: config,
         });
 
@@ -93,8 +108,16 @@ export async function* streamGenerateContent(
                                     url: `data:${p.inlineData.mimeType};base64,${p.inlineData.data}`
                                 }
                             });
+                        } else if (p.inlineData.mimeType === 'application/pdf') {
+                            contentParts.push({
+                                type: 'file',
+                                file: {
+                                    filename: p.inlineData.name || 'document.pdf',
+                                    file_data: `data:application/pdf;base64,${p.inlineData.data}`,
+                                }
+                            });
                         } else {
-                            console.warn(`OpenAI compatible provider ignores non-image attachment: ${p.inlineData.name || 'file'}`);
+                            console.warn(`OpenAI compatible provider ignores unsupported attachment: ${p.inlineData.name || 'file'}`);
                         }
                     }
                 }

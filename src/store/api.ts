@@ -39,11 +39,11 @@ export const streamAndGetResponseAtom = atom(null, (get, set, { chat, contents, 
 
         // Check if OpenAI/Anthropic compatible provider is receiving unsupported attachments
         if (provider.type === 'openai-compatible') {
-            const hasNonImageAttachment = contents.some(msg => 
-                msg.parts.some(p => p.inlineData && !p.inlineData.mimeType.startsWith('image/'))
+            const hasUnsupportedAttachment = contents.some(msg =>
+                msg.parts.some(p => p.inlineData && !p.inlineData.mimeType.startsWith('image/') && p.inlineData.mimeType !== 'application/pdf')
             );
-            if (hasNonImageAttachment) {
-                set(showToastAtom, "OpenAI 兼容模型目前仅支持图片附件，其他格式文件已被忽略。");
+            if (hasUnsupportedAttachment) {
+                set(showToastAtom, "OpenAI 兼容模型目前仅支持图片和 PDF 附件，其他格式文件已被忽略。");
             }
         } else if (provider.type === 'anthropic-compatible') {
             const hasUnsupportedAttachment = contents.some(msg =>

@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => {
               'vendor-react': ['react', 'react-dom', 'jotai'],
               'vendor-genai': ['@google/genai'],
               'vendor-markdown': ['marked', 'dompurify', 'highlight.js/lib/core'],
+              'vendor-katex': ['katex'],
             },
           },
         },

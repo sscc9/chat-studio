@@ -95,14 +95,14 @@ export const ChatInputArea = () => {
                             ref={fileInputRef}
                             onChange={(e) => handleFileChange(e)}
                             multiple
-                            accept="image/*,audio/*,video/*,text/plain"
+                            accept="image/*,audio/*,video/*,application/pdf,.pdf,text/plain"
                             style={{ display: 'none' }}
                             disabled={!isAIReady}
                         />
                         <button
                             className="attach-btn"
                             onClick={() => fileInputRef.current?.click()}
-                            title="上传文件"
+                            title="上传文件（图片 / PDF / 音视频 / 文本）"
                             disabled={!isAIReady}
                         >
                             <Paperclip size={17} strokeWidth={1.75} />

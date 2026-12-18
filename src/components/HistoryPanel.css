@@ -76,13 +76,83 @@
   flex-direction: column;
   gap: 2px;
   padding: 0.25rem 1rem 1rem 1rem;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.history-search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--background-secondary);
+  border: 1px solid var(--border-color-subtle);
+  border-radius: var(--radius-md);
+  padding: 0 0.55rem;
+  height: 34px;
+  margin-bottom: 0.25rem;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.history-search-box:focus-within {
+  border-color: var(--border-color);
+  background-color: var(--background-primary);
+}
+
+.history-search-icon {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+.history-search-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+  padding: 0;
+}
+
+.history-search-input::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.75;
+}
+
+.history-search-clear {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: color 0.15s, background-color 0.15s;
+}
+
+.history-search-clear:hover {
+  color: var(--text-primary);
+  background-color: var(--background-tertiary);
+}
+
+.history-empty-state {
+  padding: 1.5rem 0.75rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
 }
 
 .history-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.75rem;
+  padding: 0.7rem 0.75rem;
   border-radius: var(--radius-md);
   cursor: pointer;
   white-space: nowrap;
@@ -97,8 +167,8 @@
   cursor: pointer;
 }
 
-
-.history-item:hover {
+.history-item:hover,
+.history-item.menu-open {
   background-color: var(--background-tertiary);
 }
 
@@ -107,11 +177,12 @@
   color: var(--text-primary);
 }
 
-.history-item span {
+.history-item-title {
   overflow: hidden;
   text-overflow: ellipsis;
   flex-grow: 1;
-  margin-right: 5px;
+  min-width: 0;
+  margin-right: 6px;
 }
 
 .history-item input {
@@ -128,15 +199,21 @@
   margin-right: 5px;
 }
 
+.history-desktop-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
 .pin-btn {
   background: none;
   border: none;
   cursor: pointer;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.2s, transform 0.2s;
   flex-shrink: 0;
   padding: 0 4px;
-  margin-left: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -155,6 +232,7 @@
   cursor: pointer;
   margin-left: 0.25rem;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.2s, transform 0.2s;
   flex-shrink: 0;
   padding: 0 4px;
@@ -171,8 +249,11 @@
 }
 
 .history-item:hover .pin-btn,
-.history-item:hover .delete-btn {
+.history-item:hover .delete-btn,
+.history-item:focus-within .pin-btn,
+.history-item:focus-within .delete-btn {
   opacity: 0.65;
+  pointer-events: auto;
 }
 
 .history-item:hover .pin-btn:hover,
@@ -183,6 +264,7 @@
 
 .pin-btn.pinned {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .pin-btn.pinned svg {
@@ -197,5 +279,113 @@
 .history-item.active .pin-btn svg,
 .history-item.active .pin-btn.pinned svg {
   color: var(--text-primary);
+}
+
+/* Mobile / touch safe action button & pinned badge */
+.mobile-pin-indicator {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-primary);
+  margin-right: 4px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.history-item.active .mobile-pin-indicator {
+  color: var(--text-primary);
+}
+
+.history-more-btn {
+  display: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  opacity: 0.6;
+  width: 28px;
+  height: 28px;
+  margin-right: -4px;
+  border-radius: var(--radius-sm);
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: opacity 0.15s, background-color 0.15s, color 0.15s;
+}
+
+.history-more-btn:active,
+.history-item.menu-open .history-more-btn {
+  opacity: 1;
+  color: var(--text-primary);
+  background-color: var(--message-actions-button-hover-bg);
+}
+
+/* Floating popover menu for mobile/touch chat item actions */
+.history-item-menu {
+  position: fixed;
+  z-index: 1200;
+  width: 148px;
+  padding: 4px;
+  background-color: var(--background-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px var(--shadow-color-medium);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.history-item-menu.open-up {
+  transform: translateY(-100%);
+}
+
+.history-item-menu-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s;
+}
+
+.history-item-menu-btn:hover,
+.history-item-menu-btn:active {
+  background-color: var(--background-tertiary);
+}
+
+.history-item-menu-btn.danger {
+  color: var(--delete-confirm-color);
+}
+
+.history-item-menu-btn.danger:hover,
+.history-item-menu-btn.danger:active {
+  background-color: var(--delete-confirm-bg);
+}
+
+/* Touch devices & narrow viewports: hide direct pin/delete buttons to prevent accidental taps while scrolling */
+@media (max-width: 900px), (hover: none), (pointer: coarse) {
+  .history-desktop-actions {
+    display: none;
+  }
+
+  .mobile-pin-indicator {
+    display: inline-flex;
+  }
+
+  .history-more-btn {
+    display: flex;
+  }
+
+  .history-panel .panel-content-wrapper {
+    width: 100%;
+  }
 }
 

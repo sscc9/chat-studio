@@ -386,6 +386,24 @@ body,
   border-radius: var(--radius-sm);
 }
 
+/* KaTeX Math Rendering */
+.prose .katex-block-wrapper {
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 0.9rem 0;
+  padding: 0.25rem 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.prose .katex-block-wrapper .katex-display {
+  margin: 0;
+}
+
+.prose .katex {
+  font-size: 1.04em;
+  color: var(--text-primary);
+}
+
 
 /* Loading indicator */
 .loading-indicator span {

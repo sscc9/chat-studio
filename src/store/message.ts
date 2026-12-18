@@ -22,7 +22,7 @@ export const createLoggableMessage = (message: Message): Partial<Message> => {
         parts: message.parts.map(part => {
             if (part.inlineData) {
                 const { mimeType } = part.inlineData;
-                if (mimeType.startsWith('image/') || mimeType.startsWith('video/') || mimeType.startsWith('audio/')) {
+                if (mimeType.startsWith('image/') || mimeType.startsWith('video/') || mimeType.startsWith('audio/') || mimeType === 'application/pdf') {
                     // Strip data, keep metadata
                     const { data, ...metadata } = part.inlineData;
                     // FIX: The original code removed the 'data' property, causing a type error. A placeholder is added to satisfy the MessagePart type.
@@ -47,7 +47,8 @@ export const handleFileChangeAtom = atom(null, (get, set, event: React.ChangeEve
         reader.onload = (loadEvent) => {
             if (typeof loadEvent.target?.result === 'string') {
                 const base64Data = loadEvent.target.result.split(',')[1];
-                set(attachedFilesAtom, prev => [...prev, { name: file.name, type: file.type, data: base64Data }]);
+                const mimeType = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'text/plain');
+                set(attachedFilesAtom, prev => [...prev, { name: file.name, type: mimeType, data: base64Data }]);
             }
         };
         reader.readAsDataURL(file);

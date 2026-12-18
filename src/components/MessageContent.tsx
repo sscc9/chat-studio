@@ -6,8 +6,10 @@
 import React, { useMemo, useCallback } from "react";
 import type { MessagePart } from '../types';
 import { Marked, Renderer } from 'marked';
-import type { Tokens } from 'marked';
+import type { Tokens, TokenizerAndRendererExtension } from 'marked';
 import DOMPurify from 'dompurify';
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
 import { FileText } from 'lucide-react';
 import hljs from 'highlight.js/lib/core';
 import javascript from 'highlight.js/lib/languages/javascript';
@@ -134,18 +136,165 @@ customRenderer.table = function (token: Tokens.Table): string {
   return `<div class="table-scroll-wrapper">${tableHtml}</div>\n`;
 };
 
+let currentParseNonce = '';
+let activeKatexTokens: string[] = [];
+let parseSequence = 0;
+
+function renderKatexPlaceholder(latex: string, displayMode: boolean): string {
+  let rendered: string;
+  try {
+    rendered = katex.renderToString(latex.trim(), {
+      displayMode,
+      throwOnError: false,
+      strict: false,
+      trust: false,
+    });
+  } catch {
+    rendered = `<code>${escapeHtml(latex)}</code>`;
+  }
+
+  const idx = activeKatexTokens.length;
+  activeKatexTokens.push(
+    displayMode ? `<div class="katex-block-wrapper">${rendered}</div>` : rendered
+  );
+  const tag = displayMode ? 'div' : 'span';
+  return `<${tag} data-katex-id="${currentParseNonce}-${idx}"></${tag}>`;
+}
+
+interface MathToken {
+  type: 'mathBlock' | 'mathInline';
+  raw: string;
+  text: string;
+  displayMode: boolean;
+}
+
+const mathBlockExtension: TokenizerAndRendererExtension = {
+  name: 'mathBlock',
+  level: 'block',
+  start(src: string) {
+    const dollarIdx = src.indexOf('$$');
+    const bracketIdx = src.indexOf('\\[');
+    if (dollarIdx === -1) return bracketIdx;
+    if (bracketIdx === -1) return dollarIdx;
+    return Math.min(dollarIdx, bracketIdx);
+  },
+  tokenizer(src: string) {
+    const dollarMatch = /^[ \t]*\$\$([\s\S]+?)\$\$[ \t]*(?:\n+|$)/.exec(src);
+    if (dollarMatch && dollarMatch[1].trim()) {
+      return {
+        type: 'mathBlock',
+        raw: dollarMatch[0],
+        text: dollarMatch[1].trim(),
+        displayMode: true,
+      } as MathToken;
+    }
+    const bracketMatch = /^[ \t]*\\\[([\s\S]+?)\\\][ \t]*(?:\n+|$)/.exec(src);
+    if (bracketMatch && bracketMatch[1].trim()) {
+      return {
+        type: 'mathBlock',
+        raw: bracketMatch[0],
+        text: bracketMatch[1].trim(),
+        displayMode: true,
+      } as MathToken;
+    }
+    return undefined;
+  },
+  renderer(token) {
+    const t = token as unknown as MathToken;
+    return `${renderKatexPlaceholder(t.text, true)}\n`;
+  },
+};
+
+const mathInlineExtension: TokenizerAndRendererExtension = {
+  name: 'mathInline',
+  level: 'inline',
+  start(src: string) {
+    const indices = [
+      src.indexOf('$'),
+      src.indexOf('\\('),
+      src.indexOf('\\['),
+    ].filter((i) => i !== -1);
+    return indices.length > 0 ? Math.min(...indices) : -1;
+  },
+  tokenizer(src: string) {
+    const displayDollar = /^\$\$([^\n]+?)\$\$/.exec(src);
+    if (displayDollar && displayDollar[1].trim()) {
+      return {
+        type: 'mathInline',
+        raw: displayDollar[0],
+        text: displayDollar[1].trim(),
+        displayMode: true,
+      } as MathToken;
+    }
+    const displayBracket = /^\\\[([\s\S]+?)\\\]/.exec(src);
+    if (displayBracket && displayBracket[1].trim()) {
+      return {
+        type: 'mathInline',
+        raw: displayBracket[0],
+        text: displayBracket[1].trim(),
+        displayMode: true,
+      } as MathToken;
+    }
+    const parenInline = /^\\\(([\s\S]+?)\\\)/.exec(src);
+    if (parenInline && parenInline[1].trim()) {
+      return {
+        type: 'mathInline',
+        raw: parenInline[0],
+        text: parenInline[1].trim(),
+        displayMode: false,
+      } as MathToken;
+    }
+    const dollarInline = /^\$(?!\$|\s)((?:\\.|[^$\\\n])*?(?:\\.|[^$\\\s\n]))\$(?![0-9])/.exec(src);
+    if (dollarInline && dollarInline[1].trim()) {
+      return {
+        type: 'mathInline',
+        raw: dollarInline[0],
+        text: dollarInline[1],
+        displayMode: false,
+      } as MathToken;
+    }
+    return undefined;
+  },
+  renderer(token) {
+    const t = token as unknown as MathToken;
+    return renderKatexPlaceholder(t.text, t.displayMode);
+  },
+};
+
 const markedInstance = new Marked({
   breaks: true,
   gfm: true,
   renderer: customRenderer,
 });
+markedInstance.use({ extensions: [mathBlockExtension, mathInlineExtension] });
 
 const MarkdownPart = React.memo(({ text }: { text: string }) => {
   const cleanHtml = useMemo(() => {
-    const rawHtml = markedInstance.parse(text) as string;
-    return DOMPurify.sanitize(rawHtml, {
+    const nonce = `k${++parseSequence}`;
+    currentParseNonce = nonce;
+    activeKatexTokens = [];
+    let rawHtml = '';
+    let katexTokens: string[] = [];
+    try {
+      rawHtml = markedInstance.parse(text) as string;
+      katexTokens = activeKatexTokens;
+    } finally {
+      activeKatexTokens = [];
+      currentParseNonce = '';
+    }
+
+    const sanitized = DOMPurify.sanitize(rawHtml, {
       ADD_TAGS: ['button', 'svg', 'path', 'rect'],
-      ADD_ATTR: ['viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'xmlns', 'width', 'height', 'x', 'y', 'rx', 'ry', 'd', 'title', 'type'],
+      ADD_ATTR: ['viewBox', 'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'xmlns', 'width', 'height', 'x', 'y', 'rx', 'ry', 'd', 'title', 'type', 'data-katex-id'],
+    });
+
+    if (katexTokens.length === 0) {
+      return sanitized;
+    }
+
+    const placeholderRegex = new RegExp(`<(div|span) data-katex-id="${nonce}-(\\d+)"><\\/\\1>`, 'g');
+    return sanitized.replace(placeholderRegex, (_match, _tag, idx) => {
+      return katexTokens[Number(idx)] ?? '';
     });
   }, [text]);
 
