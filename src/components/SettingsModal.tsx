@@ -13,6 +13,7 @@ import {
     X,
     Type,
     Sparkles,
+    Cloud,
     Cpu,
     Terminal,
     Plus,
@@ -70,9 +71,10 @@ export const SettingsModal = () => {
 
     if (!isOpen) return null;
 
-    const handleAddProvider = (type: 'google' | 'openai-compatible' | 'anthropic-compatible') => {
-        const defaultNameMap: Record<'google' | 'openai-compatible' | 'anthropic-compatible', string> = {
+    const handleAddProvider = (type: 'google' | 'vertex-ai' | 'openai-compatible' | 'anthropic-compatible') => {
+        const defaultNameMap: Record<'google' | 'vertex-ai' | 'openai-compatible' | 'anthropic-compatible', string> = {
             'google': 'Google Gemini',
+            'vertex-ai': 'Vertex AI',
             'openai-compatible': 'OpenAI Compatible',
             'anthropic-compatible': 'Anthropic Compatible',
         };
@@ -81,7 +83,8 @@ export const SettingsModal = () => {
             name: defaultNameMap[type],
             type,
             apiKey: '',
-            models: []
+            models: [],
+            ...(type === 'vertex-ai' ? { useProxy: true } : {}),
         };
         setProviders([...providers, newProvider]);
         setSelectedProviderId(newProvider.id);
@@ -197,6 +200,8 @@ export const SettingsModal = () => {
                                 >
                                     {p.type === 'google' ? (
                                         <Sparkles size={16} strokeWidth={1.75} />
+                                    ) : p.type === 'vertex-ai' ? (
+                                        <Cloud size={16} strokeWidth={1.75} />
                                     ) : p.type === 'anthropic-compatible' ? (
                                         <Terminal size={16} strokeWidth={1.75} />
                                     ) : (
@@ -226,6 +231,10 @@ export const SettingsModal = () => {
                                     <div className="provider-type-card" onClick={() => handleAddProvider('google')}>
                                         <Sparkles size={28} strokeWidth={1.6} />
                                         <span className="provider-type-name">Google Gemini</span>
+                                    </div>
+                                    <div className="provider-type-card" onClick={() => handleAddProvider('vertex-ai')}>
+                                        <Cloud size={28} strokeWidth={1.6} />
+                                        <span className="provider-type-name">Vertex AI</span>
                                     </div>
                                     <div className="provider-type-card" onClick={() => handleAddProvider('openai-compatible')}>
                                         <Cpu size={28} strokeWidth={1.6} />
@@ -260,7 +269,7 @@ export const SettingsModal = () => {
                                                 {allModels.length > 0 ? (
                                                     allModels.map(m => (
                                                         <div
-                                                            key={m.id}
+                                                            key={`${m.providerId}-${m.id}`}
                                                             className={`custom-select-option ${titleModelId === m.id ? 'selected' : ''}`}
                                                             onClick={() => { setTitleModelId(m.id); setIsTitleDropdownOpen(false); }}
                                                             role="option"
@@ -300,7 +309,7 @@ export const SettingsModal = () => {
                                         placeholder="输入 API Key"
                                     />
                                 </div>
-                                {(selectedProvider.type === 'openai-compatible' || selectedProvider.type === 'anthropic-compatible') && (
+                                {(selectedProvider.type === 'openai-compatible' || selectedProvider.type === 'anthropic-compatible' || selectedProvider.type === 'vertex-ai') && (
                                     <>
                                         <div className="settings-form-group">
                                             <label>接口地址 (选填)</label>
@@ -309,8 +318,20 @@ export const SettingsModal = () => {
                                                 className="settings-input"
                                                 value={selectedProvider.baseUrl || ''}
                                                 onChange={(e) => updateProvider(selectedProvider.id, { baseUrl: e.target.value })}
-                                                placeholder={selectedProvider.type === 'anthropic-compatible' ? 'https://api.anthropic.com' : 'https://api.openai.com/v1'}
+                                                placeholder={
+                                                    selectedProvider.type === 'vertex-ai'
+                                                        ? 'https://aiplatform.googleapis.com'
+                                                        : selectedProvider.type === 'anthropic-compatible'
+                                                            ? 'https://api.anthropic.com'
+                                                            : 'https://api.openai.com/v1'
+                                                }
                                             />
+                                            {selectedProvider.type === 'vertex-ai' && (
+                                                <div className="quick-add-models" style={{ marginTop: '0.25rem' }}>
+                                                    <span className="quick-add-tag" onClick={() => updateProvider(selectedProvider.id, { baseUrl: 'https://aiplatform.googleapis.com' })}>全球节点 (默认)</span>
+                                                    <span className="quick-add-tag" onClick={() => updateProvider(selectedProvider.id, { baseUrl: 'https://us-central1-aiplatform.googleapis.com' })}>us-central1</span>
+                                                </div>
+                                            )}
                                             {selectedProvider.type === 'anthropic-compatible' && (
                                                 <div className="quick-add-models" style={{ marginTop: '0.25rem' }}>
                                                     <span className="quick-add-tag" onClick={() => updateProvider(selectedProvider.id, { baseUrl: 'https://api.minimax.cn/anthropic' })}>MiniMax (国内)</span>
@@ -326,9 +347,13 @@ export const SettingsModal = () => {
                                                 style={{ fontFamily: 'var(--font-family-mono)', fontSize: '0.85rem', resize: 'vertical' }}
                                                 value={selectedProvider.customBodyParams || ''}
                                                 onChange={(e) => updateProvider(selectedProvider.id, { customBodyParams: e.target.value })}
-                                                placeholder={selectedProvider.type === 'anthropic-compatible'
-                                                    ? '例如: {"output_config": {"effort": "high"}, "max_tokens": 16384}'
-                                                    : '例如: {"thinking": {"type": "enabled"}, "max_tokens": 8000}'}
+                                                placeholder={
+                                                    selectedProvider.type === 'vertex-ai'
+                                                        ? '例如: {"generationConfig": {"temperature": 0.7}}'
+                                                        : selectedProvider.type === 'anthropic-compatible'
+                                                            ? '例如: {"output_config": {"effort": "high"}, "max_tokens": 16384}'
+                                                            : '例如: {"thinking": {"type": "enabled"}, "max_tokens": 8000}'
+                                                }
                                                 rows={3}
                                             />
                                         </div>
@@ -342,7 +367,9 @@ export const SettingsModal = () => {
                                                 使用代理转发请求
                                             </label>
                                             <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-                                                若 API 因跨域 (CORS) 无法直连，可开启此选项通过服务端代理转发
+                                                {selectedProvider.type === 'vertex-ai'
+                                                    ? 'Vertex AI 官方域名限制浏览器跨域，网页版使用建议保持开启'
+                                                    : '若 API 因跨域 (CORS) 无法直连，可开启此选项通过服务端代理转发'}
                                             </p>
                                         </div>
                                     </>
@@ -403,7 +430,7 @@ export const SettingsModal = () => {
                                             </div>
                                         </div>
 
-                                        {!editingModelId && selectedProvider.type === 'google' && (
+                                        {!editingModelId && (selectedProvider.type === 'google' || selectedProvider.type === 'vertex-ai') && (
                                             <div className="quick-add-models">
                                                 <span className="quick-add-tag" onClick={() => { setNewModelId('gemini-3.1-pro-preview'); setNewModelName('Gemini 3.1 Pro'); }}>+ Gemini 3.1 Pro</span>
                                                 <span className="quick-add-tag" onClick={() => { setNewModelId('gemini-3-flash-preview'); setNewModelName('Gemini 3.0 Flash'); }}>+ Gemini 3.0 Flash</span>

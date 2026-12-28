@@ -29,7 +29,12 @@ export const streamAndGetResponseAtom = atom(null, (get, set, { chat, contents, 
 
         const providers = get(providersAtom);
         const modelId = chat.config.model;
-        let provider = providers.find(p => p.models.some(m => m.id === modelId));
+        let provider = chat.config.providerId
+            ? providers.find(p => p.id === chat.config.providerId && p.models.some(m => m.id === modelId))
+            : undefined;
+        if (!provider) {
+            provider = providers.find(p => p.models.some(m => m.id === modelId));
+        }
 
         if (!provider) {
             set(isLoadingAtom, false);

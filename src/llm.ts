@@ -21,8 +21,166 @@ export async function* streamGenerateContent(
     signal?: AbortSignal,
     thinkingLevel?: ThinkingLevelOption
 ): AsyncGenerator<GenerationChunk, void, unknown> {
-    if (provider.type === 'google') {
-        const ai = new GoogleGenAI({ apiKey: provider.apiKey });
+    if (provider.type === 'google' || provider.type === 'vertex-ai') {
+        const geminiContents = messages.map((m) => ({
+            role: m.role,
+            parts: m.parts.map((p) => {
+                if (p.inlineData) {
+                    return {
+                        inlineData: {
+                            mimeType: p.inlineData.mimeType,
+                            data: p.inlineData.data,
+                        },
+                    };
+                }
+                return p;
+            }),
+        }));
+
+        // Vertex AI via /api/proxy (recommended on web to avoid CORS on aiplatform.googleapis.com)
+        if (provider.type === 'vertex-ai' && provider.useProxy) {
+            const rawBase = (provider.baseUrl || 'https://aiplatform.googleapis.com').trim().replace(/\/+$/, '');
+            const normalizedModelPath = (modelId.startsWith('publishers/') || modelId.startsWith('projects/'))
+                ? modelId
+                : `publishers/google/models/${modelId}`;
+
+            let targetUrl: string;
+            if (rawBase.includes(':streamGenerateContent')) {
+                targetUrl = rawBase.includes('alt=sse')
+                    ? rawBase
+                    : `${rawBase}${rawBase.includes('?') ? '&' : '?'}alt=sse`;
+            } else if (rawBase.endsWith('/models')) {
+                targetUrl = `${rawBase}/${modelId}:streamGenerateContent?alt=sse`;
+            } else if (/\/v1(beta1)?$/.test(rawBase)) {
+                targetUrl = `${rawBase}/${normalizedModelPath}:streamGenerateContent?alt=sse`;
+            } else {
+                targetUrl = `${rawBase}/v1beta1/${normalizedModelPath}:streamGenerateContent?alt=sse`;
+            }
+
+            const bodyPayload: any = {
+                contents: geminiContents,
+            };
+            if (systemInstruction) {
+                bodyPayload.systemInstruction = {
+                    role: 'user',
+                    parts: [{ text: systemInstruction }],
+                };
+            }
+            if (useWebSearch) {
+                bodyPayload.tools = [{ googleSearch: {} }];
+            }
+            if (thinkingLevel) {
+                const geminiLevel = (thinkingLevel === 'XHIGH' || thinkingLevel === 'MAX') ? 'HIGH' : thinkingLevel;
+                bodyPayload.generationConfig = {
+                    thinkingConfig: { thinkingLevel: geminiLevel },
+                };
+            }
+            if (provider.customBodyParams) {
+                try {
+                    const parsedParams = JSON.parse(provider.customBodyParams);
+                    Object.assign(bodyPayload, parsedParams);
+                } catch (e) {
+                    console.error("Failed to parse customBodyParams JSON:", e);
+                }
+            }
+
+            const response = await fetch('/api/proxy', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-target-url': targetUrl,
+                    'x-goog-api-key': provider.apiKey,
+                },
+                body: JSON.stringify(bodyPayload),
+                signal,
+            });
+
+            if (!response.ok) {
+                const err = await response.text();
+                throw new Error(`API Error: ${response.status} ${response.statusText} - ${err}`);
+            }
+
+            if (!response.body) throw new Error("No response body");
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+
+            const onAbort = () => {
+                try {
+                    reader.cancel();
+                } catch {
+                    // ignore
+                }
+            };
+            if (signal) {
+                signal.addEventListener('abort', onAbort);
+            }
+
+            try {
+                while (true) {
+                    if (signal?.aborted) break;
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop() || '';
+
+                    for (const line of lines) {
+                        const trimmed = line.trim();
+                        if (!trimmed || !trimmed.startsWith('data:')) continue;
+                        const data = trimmed.slice(5).trim();
+                        if (!data || data === '[DONE]') continue;
+                        try {
+                            const json = JSON.parse(data);
+                            if (json.error) {
+                                throw new Error(json.error?.message || JSON.stringify(json.error));
+                            }
+                            const parts = json.candidates?.[0]?.content?.parts || [];
+                            const text = parts
+                                .filter((p: any) => typeof p?.text === 'string' && !p?.thought)
+                                .map((p: any) => p.text)
+                                .join('');
+                            const groundingChunks = json.candidates?.[0]?.groundingMetadata?.groundingChunks;
+                            const chunkResult: GenerationChunk = { text, groundingChunks };
+                            const meta = json.usageMetadata;
+                            if (meta) {
+                                chunkResult.usage = {
+                                    promptTokens: meta.promptTokenCount || 0,
+                                    completionTokens: meta.candidatesTokenCount || 0,
+                                    totalTokens: meta.totalTokenCount || 0,
+                                };
+                            }
+                            if (text || groundingChunks || chunkResult.usage) {
+                                yield chunkResult;
+                            }
+                        } catch (e: any) {
+                            if (e instanceof SyntaxError) {
+                                console.error("Error parsing Vertex AI SSE:", e);
+                            } else {
+                                throw e;
+                            }
+                        }
+                    }
+                }
+            } finally {
+                if (signal) {
+                    signal.removeEventListener('abort', onAbort);
+                }
+            }
+            return;
+        }
+
+        const aiOptions: any = { apiKey: provider.apiKey };
+        if (provider.type === 'vertex-ai') {
+            aiOptions.vertexai = true;
+            const trimmedBaseUrl = provider.baseUrl?.trim().replace(/\/+$/, '');
+            if (trimmedBaseUrl) {
+                aiOptions.httpOptions = { baseUrl: trimmedBaseUrl };
+            }
+        }
+        const ai = new GoogleGenAI(aiOptions);
 
         const config: any = {};
         if (systemInstruction) {
@@ -39,21 +197,6 @@ export async function* streamGenerateContent(
         if (signal) {
             config.abortSignal = signal;
         }
-
-        const geminiContents = messages.map((m) => ({
-            role: m.role,
-            parts: m.parts.map((p) => {
-                if (p.inlineData) {
-                    return {
-                        inlineData: {
-                            mimeType: p.inlineData.mimeType,
-                            data: p.inlineData.data,
-                        },
-                    };
-                }
-                return p;
-            }),
-        }));
 
         const stream = await ai.models.generateContentStream({
             model: modelId,

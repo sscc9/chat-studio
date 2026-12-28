@@ -51,6 +51,7 @@ export const logActionAtom = atom(
 // =================================================================
 // Global Config State (also used by tools)
 export const modelAtom = atomWithStorage("ai-chat-default-model", "");
+export const providerIdAtom = atomWithStorage("ai-chat-default-provider-id", "");
 export const useGoogleSearchAtom = atomWithStorage("ai-chat-default-search", false);
 export const thinkingLevelAtom = atomWithStorage<ThinkingLevelOption>("ai-chat-default-thinking-level", "");
 export const systemInstructionAtom = atom("");
@@ -62,12 +63,14 @@ export const syncConfigWithChatAtom = atom(null, (get, set, chat: Chat | undefin
         set(useGoogleSearchAtom, chat.config.useGoogleSearch || false);
         set(thinkingLevelAtom, chat.config.thinkingLevel || "");
         set(modelAtom, chat.config.model || "");
+        set(providerIdAtom, chat.config.providerId || "");
     } else {
         // Reset to defaults if no chat is active
         set(systemInstructionAtom, "");
         set(useGoogleSearchAtom, get(useGoogleSearchAtom)); // Keep stored default
         set(thinkingLevelAtom, get(thinkingLevelAtom)); // Keep stored default
         set(modelAtom, get(modelAtom)); // Keep stored default
+        set(providerIdAtom, get(providerIdAtom)); // Keep stored default
     }
 });
 
@@ -82,6 +85,9 @@ export const handleConfigChangeAtom = atom(null, (get, set, newConfig: Partial<C
     if (newConfig.model !== undefined && newConfig.model !== targetChat.config.model) {
         set(logActionAtom, 'change_model', { from: targetChat.config.model, to: newConfig.model }, id);
         if (id === get(currentChatIdAtom)) set(modelAtom, newConfig.model);
+    }
+    if (newConfig.providerId !== undefined && newConfig.providerId !== (targetChat.config.providerId || '')) {
+        if (id === get(currentChatIdAtom)) set(providerIdAtom, newConfig.providerId);
     }
     if (newConfig.useGoogleSearch !== undefined && newConfig.useGoogleSearch !== targetChat.config.useGoogleSearch) {
         set(logActionAtom, 'toggle_web_search', { value: newConfig.useGoogleSearch }, id);
@@ -157,6 +163,10 @@ export const trashedChatsAtom = atom(get =>
 export const handleNewChatAtom = atom(null, (get, set, title: string = 'New Chat') => {
     const allModels = get(allModelsAtom);
     const defaultModel = (get(modelAtom) || (allModels.length > 0 ? allModels[0].id : '')) as string;
+    const storedProviderId = get(providerIdAtom);
+    const matchedModel = allModels.find(m => m.id === defaultModel && (!storedProviderId || m.providerId === storedProviderId))
+        || allModels.find(m => m.id === defaultModel);
+    const defaultProviderId = matchedModel?.providerId || '';
 
     const newChat: Chat = {
         id: `chat-${crypto.randomUUID()}`,
@@ -168,6 +178,7 @@ export const handleNewChatAtom = atom(null, (get, set, title: string = 'New Chat
             useGoogleSearch: get(useGoogleSearchAtom),
             thinkingLevel: get(thinkingLevelAtom),
             model: defaultModel,
+            providerId: defaultProviderId || undefined,
         },
         actionLog: [],
         autoTitled: false,

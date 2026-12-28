@@ -67,6 +67,7 @@ export interface ChatConfig {
     useGoogleSearch?: boolean;
     thinkingLevel?: ThinkingLevelOption;
     model: string;
+    providerId?: string;
 }
 
 export interface ModelConfig {
@@ -77,7 +78,7 @@ export interface ModelConfig {
 export interface ProviderConfig {
     id: string;
     name: string;
-    type: 'google' | 'openai-compatible' | 'anthropic-compatible';
+    type: 'google' | 'vertex-ai' | 'openai-compatible' | 'anthropic-compatible';
     apiKey: string;
     baseUrl?: string;
     models: ModelConfig[];

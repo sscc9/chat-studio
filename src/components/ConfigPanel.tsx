@@ -27,6 +27,8 @@ import {
     activeConfigTabAtom,
     themeAtom,
     modelAtom,
+    providerIdAtom,
+    providersAtom,
     isModelDropdownOpenAtom,
     systemInstructionAtom,
     isSystemPromptEditorOpenAtom,
@@ -116,6 +118,8 @@ export const ConfigPanel = () => {
 
     // Read-Only State
     const model = useAtomValue(modelAtom);
+    const providerId = useAtomValue(providerIdAtom);
+    const providers = useAtomValue(providersAtom);
     const systemInstruction = useAtomValue(systemInstructionAtom);
     const useGoogleSearch = useAtomValue(useGoogleSearchAtom);
     const thinkingLevel = useAtomValue(thinkingLevelAtom);
@@ -273,47 +277,73 @@ export const ConfigPanel = () => {
                                         </button>
                                     </div>
                                     <div className="custom-select-container" ref={modelDropdownRef}>
-                                        <div
-                                            className="custom-select-trigger"
-                                            onClick={() => setIsModelDropdownOpen(prev => !prev)}
-                                            role="button"
-                                            aria-haspopup="listbox"
-                                            aria-expanded={isModelDropdownOpen}
-                                            tabIndex={0}
-                                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setIsModelDropdownOpen(prev => !prev); }}
-                                        >
-                                            <span>{allModels.find(m => m.id === model)?.name || model}</span>
-                                            <ChevronDown size={15} strokeWidth={1.75} />
-                                        </div>
-                                        {isModelDropdownOpen && (
-                                            <div className="custom-select-options" role="listbox">
-                                                {allModels.length > 0 ? (
-                                                    allModels.map(m => (
-                                                        <div
-                                                            key={m.id}
-                                                            className={`custom-select-option ${model === m.id ? 'selected' : ''}`}
-                                                            onClick={() => { handleConfigChange({ model: m.id }); setIsModelDropdownOpen(false); }}
-                                                            role="option"
-                                                            aria-selected={model === m.id}
-                                                        >
-                                                            {m.name || m.id}
-                                                        </div>
-                                                    ))
-                                                ) : (
-                                                    <div className="no-models-message" style={{ padding: '0.75rem', fontSize: '0.85rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
-                                                        无可用模型，请点管理添加。
+                                        {(() => {
+                                            const activeModelObj = allModels.find(m => m.id === model && (!providerId || m.providerId === providerId))
+                                                || allModels.find(m => m.id === model);
+                                            const hasDuplicateModelId = model && allModels.filter(m => m.id === model).length > 1;
+                                            return (
+                                                <>
+                                                    <div
+                                                        className="custom-select-trigger"
+                                                        onClick={() => setIsModelDropdownOpen(prev => !prev)}
+                                                        role="button"
+                                                        aria-haspopup="listbox"
+                                                        aria-expanded={isModelDropdownOpen}
+                                                        tabIndex={0}
+                                                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setIsModelDropdownOpen(prev => !prev); }}
+                                                    >
+                                                        <span className="model-trigger-label">
+                                                            {activeModelObj?.name || model}
+                                                            {hasDuplicateModelId && activeModelObj?.providerName && (
+                                                                <span className="model-trigger-provider"> · {activeModelObj.providerName}</span>
+                                                            )}
+                                                        </span>
+                                                        <ChevronDown size={15} strokeWidth={1.75} />
                                                     </div>
-                                                )}
-                                            </div>
-                                        )}
+                                                    {isModelDropdownOpen && (
+                                                        <div className="custom-select-options" role="listbox">
+                                                            {allModels.length > 0 ? (
+                                                                allModels.map(m => {
+                                                                    const isSelected = model === m.id && (!providerId || m.providerId === providerId);
+                                                                    return (
+                                                                        <div
+                                                                            key={`${m.providerId}-${m.id}`}
+                                                                            className={`custom-select-option model-select-option ${isSelected ? 'selected' : ''}`}
+                                                                            onClick={() => {
+                                                                                handleConfigChange({ model: m.id, providerId: m.providerId });
+                                                                                setIsModelDropdownOpen(false);
+                                                                            }}
+                                                                            role="option"
+                                                                            aria-selected={isSelected}
+                                                                        >
+                                                                            <span className="model-option-name">{m.name || m.id}</span>
+                                                                            {providers.length > 1 && (
+                                                                                <span className="model-option-provider">{m.providerName}</span>
+                                                                            )}
+                                                                        </div>
+                                                                    );
+                                                                })
+                                                            ) : (
+                                                                <div className="no-models-message" style={{ padding: '0.75rem', fontSize: '0.85rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
+                                                                    无可用模型，请点管理添加。
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </>
+                                            );
+                                        })()}
                                     </div>
                                 </div>
                                 {(() => {
-                                    const currentProviderType = allModels.find(m => m.id === model)?.providerType;
-                                    if (currentProviderType !== 'google' && currentProviderType !== 'anthropic-compatible') {
+                                    const activeModelObj = allModels.find(m => m.id === model && (!providerId || m.providerId === providerId))
+                                        || allModels.find(m => m.id === model);
+                                    const currentProviderType = activeModelObj?.providerType;
+                                    const isGeminiProvider = currentProviderType === 'google' || currentProviderType === 'vertex-ai';
+                                    if (!isGeminiProvider && currentProviderType !== 'anthropic-compatible') {
                                         return null;
                                     }
-                                    const options = currentProviderType === 'google'
+                                    const options = isGeminiProvider
                                         ? ([
                                             { value: '', label: '默认', title: '按模型默认策略思考' },
                                             { value: 'MINIMAL', label: '极低', title: '极低思考量 (Minimal)' },
@@ -329,7 +359,7 @@ export const ConfigPanel = () => {
                                             { value: 'XHIGH', label: '超高', title: '超高思考深度 (xhigh)' },
                                             { value: 'MAX', label: '最大', title: '最大思考深度 (max)' },
                                         ] as const);
-                                    const effectiveThinkingLevel = currentProviderType === 'google'
+                                    const effectiveThinkingLevel = isGeminiProvider
                                         ? ((thinkingLevel === 'XHIGH' || thinkingLevel === 'MAX') ? 'HIGH' : thinkingLevel)
                                         : (thinkingLevel === 'MINIMAL' ? 'LOW' : thinkingLevel);
                                     return (

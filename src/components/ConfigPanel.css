@@ -473,6 +473,39 @@
     color: var(--text-primary);
 }
 
+.model-trigger-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.model-trigger-provider {
+    font-size: 0.8em;
+    color: var(--text-secondary);
+}
+
+.model-select-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.model-option-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.model-option-provider {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    flex-shrink: 0;
+    opacity: 0.8;
+}
+
 /* Theme Toggle */
 .theme-toggle {
     display: flex;
