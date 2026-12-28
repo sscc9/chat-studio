@@ -89,6 +89,7 @@ import {
 import { SettingsModal } from './SettingsModal';
 import { SystemPresetEditorModal } from './SystemPresetEditorModal';
 import { ImportStudioModal } from './ImportStudioModal';
+import { getThinkingLevelChoices, resolveThinkingLevel } from '../utils/thinkingLevels';
 
 
 export const ConfigPanel = () => {
@@ -339,29 +340,11 @@ export const ConfigPanel = () => {
                                     const activeModelObj = allModels.find(m => m.id === model && (!providerId || m.providerId === providerId))
                                         || allModels.find(m => m.id === model);
                                     const currentProviderType = activeModelObj?.providerType;
-                                    const isGeminiProvider = currentProviderType === 'google' || currentProviderType === 'vertex-ai';
-                                    if (!isGeminiProvider && currentProviderType !== 'anthropic-compatible') {
+                                    const options = getThinkingLevelChoices(currentProviderType, model);
+                                    if (options.length === 0) {
                                         return null;
                                     }
-                                    const options = isGeminiProvider
-                                        ? ([
-                                            { value: '', label: '默认', title: '按模型默认策略思考' },
-                                            { value: 'MINIMAL', label: '极低', title: '极低思考量 (Minimal)' },
-                                            { value: 'LOW', label: '低', title: '低思考量 (Low)' },
-                                            { value: 'MEDIUM', label: '中', title: '中等思考量 (Medium)' },
-                                            { value: 'HIGH', label: '高', title: '深度思考 (High)' },
-                                        ] as const)
-                                        : ([
-                                            { value: '', label: '默认', title: '按模型默认思考深度（MiniMax M4 默认 max）' },
-                                            { value: 'LOW', label: '低', title: '低思考深度 (low)' },
-                                            { value: 'MEDIUM', label: '中', title: '中等思考深度 (medium)' },
-                                            { value: 'HIGH', label: '高', title: '高思考深度 (high)' },
-                                            { value: 'XHIGH', label: '超高', title: '超高思考深度 (xhigh)' },
-                                            { value: 'MAX', label: '最大', title: '最大思考深度 (max)' },
-                                        ] as const);
-                                    const effectiveThinkingLevel = isGeminiProvider
-                                        ? ((thinkingLevel === 'XHIGH' || thinkingLevel === 'MAX') ? 'HIGH' : thinkingLevel)
-                                        : (thinkingLevel === 'MINIMAL' ? 'LOW' : thinkingLevel);
+                                    const effectiveThinkingLevel = resolveThinkingLevel(currentProviderType, model, thinkingLevel);
                                     return (
                                         <div className="config-item">
                                             <label>思考等级</label>

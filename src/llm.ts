@@ -5,6 +5,7 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { Message, ProviderConfig, TokenUsage, ThinkingLevelOption } from "./types";
+import { resolveThinkingLevel } from "./utils/thinkingLevels";
 
 export interface GenerationChunk {
     text: string;
@@ -69,10 +70,10 @@ export async function* streamGenerateContent(
             if (useWebSearch) {
                 bodyPayload.tools = [{ googleSearch: {} }];
             }
-            if (thinkingLevel) {
-                const geminiLevel = (thinkingLevel === 'XHIGH' || thinkingLevel === 'MAX') ? 'HIGH' : thinkingLevel;
+            const resolvedThinkingLevel = resolveThinkingLevel(provider.type, modelId, thinkingLevel);
+            if (resolvedThinkingLevel) {
                 bodyPayload.generationConfig = {
-                    thinkingConfig: { thinkingLevel: geminiLevel },
+                    thinkingConfig: { thinkingLevel: resolvedThinkingLevel },
                 };
             }
             if (provider.customBodyParams) {
@@ -190,9 +191,9 @@ export async function* streamGenerateContent(
             // @google/genai syntax for enabling Google Search tool
             config.tools = [{ googleSearch: {} }];
         }
-        if (thinkingLevel) {
-            const geminiLevel = (thinkingLevel === 'XHIGH' || thinkingLevel === 'MAX') ? 'HIGH' : thinkingLevel;
-            config.thinkingConfig = { thinkingLevel: geminiLevel };
+        const resolvedThinkingLevel = resolveThinkingLevel(provider.type, modelId, thinkingLevel);
+        if (resolvedThinkingLevel) {
+            config.thinkingConfig = { thinkingLevel: resolvedThinkingLevel };
         }
         if (signal) {
             config.abortSignal = signal;
@@ -455,16 +456,16 @@ export async function* streamGenerateContent(
             bodyPayload.system = systemInstruction;
         }
 
-        if (thinkingLevel) {
+        const resolvedThinkingLevel = resolveThinkingLevel(provider.type, modelId, thinkingLevel);
+        if (resolvedThinkingLevel) {
             const effortMap: Record<string, string> = {
-                MINIMAL: 'low',
                 LOW: 'low',
                 MEDIUM: 'medium',
                 HIGH: 'high',
                 XHIGH: 'xhigh',
                 MAX: 'max',
             };
-            const effort = effortMap[thinkingLevel];
+            const effort = effortMap[resolvedThinkingLevel];
             if (effort) {
                 bodyPayload.output_config = { effort };
             }
