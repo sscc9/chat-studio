@@ -101,6 +101,12 @@ export const ChatMessage = React.memo(({
     }, [index]);
 
     useEffect(() => {
+        if (isRegenerating || !hasThinking) {
+            setIsThinkingExpanded(false);
+        }
+    }, [isRegenerating, hasThinking]);
+
+    useEffect(() => {
         if (!isThinkingInProgress) {
             thinkingStartedAtRef.current = null;
             setThinkingElapsedSec(0);
