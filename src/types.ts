@@ -33,6 +33,9 @@ export interface Message {
     // FIX: Add 'tool' to the role to support function call responses.
     role: 'user' | 'model' | 'tool';
     parts: MessagePart[];
+    thinking?: string;
+    thinkingDurationMs?: number;
+    thoughtSignature?: string;
     groundingChunks?: any[];
     usage?: TokenUsage;
 }

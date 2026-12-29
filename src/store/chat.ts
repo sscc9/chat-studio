@@ -527,7 +527,11 @@ export const handleImportFileAtom = atom(null, (get, set, event: React.ChangeEve
                     return {
                         role: role as 'user' | 'model' | 'tool',
                         parts,
+                        thinking: typeof msg.thinking === 'string' && msg.thinking ? msg.thinking : undefined,
+                        thinkingDurationMs: typeof msg.thinkingDurationMs === 'number' ? msg.thinkingDurationMs : undefined,
+                        thoughtSignature: typeof msg.thoughtSignature === 'string' && msg.thoughtSignature ? msg.thoughtSignature : undefined,
                         groundingChunks: msg.groundingChunks || undefined,
+                        usage: msg.usage || undefined,
                     };
                 };
 
@@ -647,7 +651,10 @@ export const handleAutoRenameChatAtom = atom(null, async (get, set, chatId: stri
             generatingModel, 
             [{ role: 'user', parts: [{ text: prompt }] } as Message],
             undefined, // No system instruction
-            false      // No web search
+            false,     // No web search
+            undefined, // No abort signal
+            undefined, // Default thinking level
+            false      // Do not request thinking summary for title generation
         );
 
         let newTitle = "";

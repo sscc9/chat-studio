@@ -70,7 +70,16 @@ export const streamAndGetResponseAtom = atom(null, (get, set, { chat, contents, 
                         ...c,
                         updatedAt: Date.now(),
                         messages: c.messages.map((msg: Message, idx: number) =>
-                            idx === targetIndex ? { ...msg, parts: [{ text: "" }], groundingChunks: [] } : msg
+                            idx === targetIndex
+                                ? {
+                                    ...msg,
+                                    parts: [{ text: "" }],
+                                    thinking: undefined,
+                                    thinkingDurationMs: undefined,
+                                    thoughtSignature: undefined,
+                                    groundingChunks: [],
+                                }
+                                : msg
                         )
                     } : c
             ));
@@ -88,6 +97,10 @@ export const streamAndGetResponseAtom = atom(null, (get, set, { chat, contents, 
             if (activeRequestRef.current !== requestId) return reject(new Error('Request cancelled'));
 
             let text = "";
+            let thinking = "";
+            let thinkingStartTime: number | null = null;
+            let thinkingDurationMs: number | undefined;
+            let thoughtSignature: string | undefined;
             let allGroundingChunks: any[] = [];
             let lastUsage: TokenUsage | undefined;
             let renameTriggered = false;
@@ -102,7 +115,14 @@ export const streamAndGetResponseAtom = atom(null, (get, set, { chat, contents, 
                 if ((!hasPendingUpdate && !isFinal) || activeRequestRef.current !== requestId) return;
                 hasPendingUpdate = false;
 
+                if (isFinal && thinkingStartTime !== null && thinkingDurationMs === undefined) {
+                    thinkingDurationMs = Math.max(100, Date.now() - thinkingStartTime);
+                }
+
                 const currentText = text;
+                const currentThinking = thinking;
+                const currentThinkingDurationMs = thinkingDurationMs;
+                const currentThoughtSignature = thoughtSignature;
                 const currentChunks = allGroundingChunks.length > 0 ? [...allGroundingChunks] : [];
 
                 set(chatsAtom, (prevChats) => prevChats.map((c) => {
@@ -110,6 +130,9 @@ export const streamAndGetResponseAtom = atom(null, (get, set, { chat, contents, 
                         const newMessages = [...c.messages];
                         const messageToUpdate = { ...newMessages[targetIndex] };
                         messageToUpdate.parts = [{ text: currentText }];
+                        messageToUpdate.thinking = currentThinking || undefined;
+                        messageToUpdate.thinkingDurationMs = currentThinkingDurationMs;
+                        messageToUpdate.thoughtSignature = currentThoughtSignature;
                         messageToUpdate.groundingChunks = currentChunks;
                         if (isFinal && lastUsage) {
                             messageToUpdate.usage = lastUsage;
@@ -144,9 +167,24 @@ export const streamAndGetResponseAtom = atom(null, (get, set, { chat, contents, 
                     if (activeRequestRef.current !== requestId) break;
 
                     let contentChanged = false;
+                    if (chunk.thinking) {
+                        if (thinkingStartTime === null) {
+                            thinkingStartTime = Date.now();
+                        }
+                        thinking += chunk.thinking;
+                        contentChanged = true;
+                    }
+
                     if (chunk.text) {
+                        if (thinkingStartTime !== null && thinkingDurationMs === undefined) {
+                            thinkingDurationMs = Math.max(100, Date.now() - thinkingStartTime);
+                        }
                         text += chunk.text;
                         contentChanged = true;
+                    }
+
+                    if (chunk.thoughtSignature) {
+                        thoughtSignature = chunk.thoughtSignature;
                     }
 
                     if (chunk.groundingChunks) {

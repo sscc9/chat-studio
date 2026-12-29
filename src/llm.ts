@@ -5,12 +5,36 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { Message, ProviderConfig, TokenUsage, ThinkingLevelOption } from "./types";
-import { resolveThinkingLevel } from "./utils/thinkingLevels";
+import { resolveThinkingLevel, supportsGeminiThinkingSummary } from "./utils/thinkingLevels";
 
 export interface GenerationChunk {
     text: string;
+    thinking?: string;
+    thoughtSignature?: string;
     groundingChunks?: any[];
     usage?: TokenUsage;
+}
+
+function extractGeminiParts(parts: any[]): { text: string; thinking: string; thoughtSignature?: string } {
+    let text = '';
+    let thinking = '';
+    let thoughtSignature: string | undefined;
+
+    for (const p of parts) {
+        if (!p || typeof p !== 'object') continue;
+        if (typeof p.thoughtSignature === 'string' && p.thoughtSignature) {
+            thoughtSignature = p.thoughtSignature;
+        }
+        if (typeof p.text === 'string' && p.text) {
+            if (p.thought === true) {
+                thinking += p.text;
+            } else {
+                text += p.text;
+            }
+        }
+    }
+
+    return { text, thinking, thoughtSignature };
 }
 
 export async function* streamGenerateContent(
@@ -20,12 +44,22 @@ export async function* streamGenerateContent(
     systemInstruction?: string,
     useWebSearch?: boolean,
     signal?: AbortSignal,
-    thinkingLevel?: ThinkingLevelOption
+    thinkingLevel?: ThinkingLevelOption,
+    includeThoughts: boolean = true
 ): AsyncGenerator<GenerationChunk, void, unknown> {
     if (provider.type === 'google' || provider.type === 'vertex-ai') {
-        const geminiContents = messages.map((m) => ({
-            role: m.role,
-            parts: m.parts.map((p) => {
+        const supportsThinking = supportsGeminiThinkingSummary(provider.type, modelId);
+        const resolvedThinkingLevel = resolveThinkingLevel(provider.type, modelId, thinkingLevel);
+        const thinkingConfig: Record<string, any> = {};
+        if (includeThoughts && supportsThinking) {
+            thinkingConfig.includeThoughts = true;
+        }
+        if (resolvedThinkingLevel) {
+            thinkingConfig.thinkingLevel = resolvedThinkingLevel;
+        }
+
+        const geminiContents = messages.map((m) => {
+            const parts: any[] = m.parts.map((p) => {
                 if (p.inlineData) {
                     return {
                         inlineData: {
@@ -34,9 +68,23 @@ export async function* streamGenerateContent(
                         },
                     };
                 }
-                return p;
-            }),
-        }));
+                return { ...p };
+            });
+
+            // Re-attach preserved thoughtSignature to the last part of prior model turns
+            // for Gemini 3 / 4 multi-turn reasoning continuity.
+            if (supportsThinking && m.role === 'model' && m.thoughtSignature && parts.length > 0) {
+                parts[parts.length - 1] = {
+                    ...parts[parts.length - 1],
+                    thoughtSignature: m.thoughtSignature,
+                };
+            }
+
+            return {
+                role: m.role,
+                parts,
+            };
+        });
 
         // Vertex AI via /api/proxy (recommended on web to avoid CORS on aiplatform.googleapis.com)
         if (provider.type === 'vertex-ai' && provider.useProxy) {
@@ -70,10 +118,9 @@ export async function* streamGenerateContent(
             if (useWebSearch) {
                 bodyPayload.tools = [{ googleSearch: {} }];
             }
-            const resolvedThinkingLevel = resolveThinkingLevel(provider.type, modelId, thinkingLevel);
-            if (resolvedThinkingLevel) {
+            if (Object.keys(thinkingConfig).length > 0) {
                 bodyPayload.generationConfig = {
-                    thinkingConfig: { thinkingLevel: resolvedThinkingLevel },
+                    thinkingConfig,
                 };
             }
             if (provider.customBodyParams) {
@@ -139,12 +186,14 @@ export async function* streamGenerateContent(
                                 throw new Error(json.error?.message || JSON.stringify(json.error));
                             }
                             const parts = json.candidates?.[0]?.content?.parts || [];
-                            const text = parts
-                                .filter((p: any) => typeof p?.text === 'string' && !p?.thought)
-                                .map((p: any) => p.text)
-                                .join('');
+                            const { text, thinking, thoughtSignature } = extractGeminiParts(parts);
                             const groundingChunks = json.candidates?.[0]?.groundingMetadata?.groundingChunks;
-                            const chunkResult: GenerationChunk = { text, groundingChunks };
+                            const chunkResult: GenerationChunk = {
+                                text,
+                                ...(thinking ? { thinking } : {}),
+                                ...(thoughtSignature ? { thoughtSignature } : {}),
+                                groundingChunks,
+                            };
                             const meta = json.usageMetadata;
                             if (meta) {
                                 chunkResult.usage = {
@@ -153,7 +202,7 @@ export async function* streamGenerateContent(
                                     totalTokens: meta.totalTokenCount || 0,
                                 };
                             }
-                            if (text || groundingChunks || chunkResult.usage) {
+                            if (text || thinking || thoughtSignature || groundingChunks || chunkResult.usage) {
                                 yield chunkResult;
                             }
                         } catch (e: any) {
@@ -191,9 +240,8 @@ export async function* streamGenerateContent(
             // @google/genai syntax for enabling Google Search tool
             config.tools = [{ googleSearch: {} }];
         }
-        const resolvedThinkingLevel = resolveThinkingLevel(provider.type, modelId, thinkingLevel);
-        if (resolvedThinkingLevel) {
-            config.thinkingConfig = { thinkingLevel: resolvedThinkingLevel };
+        if (Object.keys(thinkingConfig).length > 0) {
+            config.thinkingConfig = thinkingConfig;
         }
         if (signal) {
             config.abortSignal = signal;
@@ -206,9 +254,17 @@ export async function* streamGenerateContent(
         });
 
         for await (const chunk of stream) {
-            const text = chunk.text || '';
+            const parts = (chunk.candidates?.[0]?.content?.parts as any[]) || [];
+            const extracted = parts.length > 0
+                ? extractGeminiParts(parts)
+                : { text: chunk.text || '', thinking: '', thoughtSignature: undefined };
             const groundingChunks = chunk.candidates?.[0]?.groundingMetadata?.groundingChunks;
-            const chunkResult: GenerationChunk = { text, groundingChunks };
+            const chunkResult: GenerationChunk = {
+                text: extracted.text,
+                ...(extracted.thinking ? { thinking: extracted.thinking } : {}),
+                ...(extracted.thoughtSignature ? { thoughtSignature: extracted.thoughtSignature } : {}),
+                groundingChunks,
+            };
             // Extract usage metadata from Google GenAI stream (typically on the last chunk)
             const meta = chunk.usageMetadata as any;
             if (meta) {
@@ -218,7 +274,9 @@ export async function* streamGenerateContent(
                     totalTokens: meta.totalTokenCount || 0,
                 };
             }
-            yield chunkResult;
+            if (extracted.text || extracted.thinking || extracted.thoughtSignature || groundingChunks || chunkResult.usage) {
+                yield chunkResult;
+            }
         }
     } else if (provider.type === 'openai-compatible') {
         const baseUrl = provider.baseUrl || 'https://api.openai.com/v1';
@@ -353,8 +411,13 @@ export async function* streamGenerateContent(
                         if (data === '[DONE]') continue;
                         try {
                             const json = JSON.parse(data);
-                            const content = json.choices?.[0]?.delta?.content || '';
-                            const chunkResult: GenerationChunk = { text: content };
+                            const delta = json.choices?.[0]?.delta;
+                            const content = delta?.content || '';
+                            const reasoning = delta?.reasoning_content || delta?.reasoning || '';
+                            const chunkResult: GenerationChunk = {
+                                text: content,
+                                ...(reasoning ? { thinking: reasoning } : {}),
+                            };
                             // Extract usage from the final SSE chunk (OpenAI stream_options.include_usage)
                             if (json.usage) {
                                 chunkResult.usage = {
@@ -363,7 +426,7 @@ export async function* streamGenerateContent(
                                     totalTokens: json.usage.total_tokens || 0,
                                 };
                             }
-                            if (content || chunkResult.usage) yield chunkResult;
+                            if (content || reasoning || chunkResult.usage) yield chunkResult;
                         } catch (e) {
                             console.error("Error parsing SSE:", e);
                         }
@@ -572,7 +635,9 @@ export async function* streamGenerateContent(
                                 }
                             }
                         } else if (json.type === 'content_block_delta') {
-                            if (json.delta?.type === 'text_delta' && json.delta.text) {
+                            if (json.delta?.type === 'thinking_delta' && json.delta.thinking) {
+                                yield { text: '', thinking: json.delta.thinking };
+                            } else if (json.delta?.type === 'text_delta' && json.delta.text) {
                                 yield { text: json.delta.text };
                             }
                         } else if (json.type === 'message_delta') {

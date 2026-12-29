@@ -142,6 +142,94 @@
   color: var(--text-primary);
 }
 
+/* Collapsible Thinking Process Block */
+.thinking-block {
+  margin-bottom: 0.75rem;
+}
+
+.thinking-block-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background-color: var(--background-secondary);
+  border: 1px solid var(--border-color-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.thinking-block-toggle:hover {
+  background-color: var(--background-tertiary);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.thinking-icon {
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.thinking-block.is-thinking .thinking-icon {
+  animation: thinking-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes thinking-pulse {
+  0%, 100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.thinking-chevron {
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.thinking-block.is-expanded .thinking-chevron {
+  transform: rotate(180deg);
+}
+
+.thinking-block-content {
+  margin-top: 0.5rem;
+  padding: 0.4rem 0.25rem 0.4rem 0.9rem;
+  border-left: 2px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  max-height: 420px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.thinking-block-content .prose {
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+.thinking-block-content .prose p,
+.thinking-block-content .prose ul,
+.thinking-block-content .prose ol,
+.thinking-block-content .prose blockquote,
+.thinking-block-content .prose pre {
+  margin-bottom: 0.65rem;
+}
+
+.thinking-block-content .prose h1,
+.thinking-block-content .prose h2,
+.thinking-block-content .prose h3,
+.thinking-block-content .prose h4,
+.thinking-block-content .prose strong {
+  color: var(--text-primary);
+}
+
 /* Attachments inside messages */
 .message-image-attachment,
 .message-video-attachment {

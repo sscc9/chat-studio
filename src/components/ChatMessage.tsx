@@ -26,7 +26,7 @@ import {
     isMobileAtom,
     isMac
 } from '../store';
-import { Check, RotateCw, X, Pen, Copy, GitFork, Trash2 } from 'lucide-react';
+import { Check, RotateCw, X, Pen, Copy, GitFork, Trash2, ChevronDown, Brain } from 'lucide-react';
 
 interface ChatMessageProps {
     msg: Message;
@@ -60,6 +60,8 @@ export const ChatMessage = React.memo(({
 
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const [showMobileActions, setShowMobileActions] = useState(false);
+    const [isThinkingExpanded, setIsThinkingExpanded] = useState(false);
+    const userToggledThinkingRef = useRef(false);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const messageRef = useRef<HTMLDivElement>(null);
     const scrollRestoreRef = useRef<{ scrollTop: number } | null>(null);
@@ -78,7 +80,7 @@ export const ChatMessage = React.memo(({
     const handleBubbleClick = (e: React.MouseEvent) => {
         if (isMobile) {
             const target = e.target as HTMLElement;
-            if (target.closest('.message-actions') || target.closest('.message-editor-textarea')) {
+            if (target.closest('.message-actions') || target.closest('.message-editor-textarea') || target.closest('.thinking-block')) {
                 return;
             }
             setShowMobileActions(prev => !prev);
@@ -86,9 +88,32 @@ export const ChatMessage = React.memo(({
     };
 
     const hasTextContent = useMemo(() => msg.parts.some(p => p.text?.trim()), [msg.parts]);
+    const hasThinking = Boolean(msg.thinking?.trim());
+    const isThinkingInProgress = isRegenerating && hasThinking && !hasTextContent;
+    const thinkingParts = useMemo(() => (msg.thinking ? [{ text: msg.thinking }] : []), [msg.thinking]);
     const canRegenerate = (msg.role === 'model' && index > 0) || (msg.role === 'user');
     const hasEditableText = msg.parts.some(p => 'text' in p);
     const disableActions = isAnyMessageEditing && !isEditing;
+
+    useEffect(() => {
+        userToggledThinkingRef.current = false;
+        setIsThinkingExpanded(false);
+    }, [index]);
+
+    useEffect(() => {
+        if (userToggledThinkingRef.current) return;
+        if (isThinkingInProgress) {
+            setIsThinkingExpanded(true);
+        } else if (hasTextContent && isRegenerating) {
+            setIsThinkingExpanded(false);
+        }
+    }, [isThinkingInProgress, hasTextContent, isRegenerating]);
+
+    useEffect(() => {
+        if (!isRegenerating && !hasThinking) {
+            userToggledThinkingRef.current = false;
+        }
+    }, [isRegenerating, hasThinking]);
 
     const startEditAndCaptureScroll = () => {
         const scrollContainer = messageRef.current?.closest('.chat-messages');
@@ -197,7 +222,36 @@ export const ChatMessage = React.memo(({
                     <span className="message-author">{msg.role === 'user' ? '用户' : 'AI'}</span>
                 </div>
                 <div className="message-body">
-                    {isRegenerating && !hasTextContent && <div className="loading-indicator"><span></span><span></span><span></span></div>}
+                    {!isEditing && msg.role === 'model' && hasThinking && (
+                        <div className={`thinking-block${isThinkingExpanded ? ' is-expanded' : ''}${isThinkingInProgress ? ' is-thinking' : ''}`}>
+                            <button
+                                type="button"
+                                className="thinking-block-toggle"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    userToggledThinkingRef.current = true;
+                                    setIsThinkingExpanded(prev => !prev);
+                                }}
+                                aria-expanded={isThinkingExpanded}
+                            >
+                                <Brain size={14} strokeWidth={1.75} className="thinking-icon" />
+                                <span className="thinking-label">
+                                    {isThinkingInProgress
+                                        ? '思考中...'
+                                        : msg.thinkingDurationMs
+                                            ? `思考过程 · ${(msg.thinkingDurationMs / 1000).toFixed(1)} 秒`
+                                            : '思考过程'}
+                                </span>
+                                <ChevronDown size={14} strokeWidth={1.75} className="thinking-chevron" />
+                            </button>
+                            {isThinkingExpanded && (
+                                <div className="thinking-block-content">
+                                    <MessageContent parts={thinkingParts} />
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    {isRegenerating && !hasTextContent && !hasThinking && <div className="loading-indicator"><span></span><span></span><span></span></div>}
                     {isEditing ? (
                         <textarea
                             ref={textareaRef}

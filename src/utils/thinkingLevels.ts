@@ -130,6 +130,30 @@ export function getModelThinkingSpec(
 }
 
 /**
+ * Returns true if the Google/Vertex AI model supports `thinkingConfig.includeThoughts`
+ * and `thoughtSignature` (Gemini 2.5, Gemini 3, Gemini 4 families; excludes legacy 1.x / 2.0).
+ */
+export function supportsGeminiThinkingSummary(
+    providerType: ProviderConfig['type'] | undefined,
+    modelId: string
+): boolean {
+    if (providerType !== 'google' && providerType !== 'vertex-ai') {
+        return false;
+    }
+    const id = (modelId || '').trim().toLowerCase();
+    if (!id) return false;
+    // Exclude legacy Gemini 1.x and 2.0 models (which reject thinkingConfig)
+    if (/gemini-1(\.|[-]|$)/.test(id) || /gemini-2\.0(\.|[-]|$)/.test(id)) {
+        return false;
+    }
+    // Exclude non-chat specialized models if entered
+    if (id.includes('embedding') || id.includes('imagen') || id.includes('veo') || id.includes('tts')) {
+        return false;
+    }
+    return true;
+}
+
+/**
  * Resolves a stored thinkingLevel value to a valid value supported by the target model,
  * safely clamping out-of-range levels so switching models never triggers 400 errors.
  */
