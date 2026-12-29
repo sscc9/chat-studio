@@ -36,6 +36,8 @@ export interface Message {
     thinking?: string;
     thinkingDurationMs?: number;
     thoughtSignature?: string;
+    thoughtSignatureModel?: string;
+    thoughtSignatureProviderType?: ProviderConfig['type'];
     groundingChunks?: any[];
     usage?: TokenUsage;
 }

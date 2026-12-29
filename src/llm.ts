@@ -37,6 +37,11 @@ function extractGeminiParts(parts: any[]): { text: string; thinking: string; tho
     return { text, thinking, thoughtSignature };
 }
 
+function isThoughtSignatureError(err: unknown): boolean {
+    const text = err instanceof Error ? err.message : String(err || '');
+    return /INVALID_THOUGHT_SIGNATURE|thought[\s_]*signature/i.test(text);
+}
+
 export async function* streamGenerateContent(
     provider: ProviderConfig,
     modelId: string,
@@ -58,33 +63,50 @@ export async function* streamGenerateContent(
             thinkingConfig.thinkingLevel = resolvedThinkingLevel;
         }
 
-        const geminiContents = messages.map((m) => {
-            const parts: any[] = m.parts.map((p) => {
-                if (p.inlineData) {
-                    return {
-                        inlineData: {
-                            mimeType: p.inlineData.mimeType,
-                            data: p.inlineData.data,
-                        },
+        const buildGeminiContents = (attachSignatures: boolean) => {
+            let attachedAnySignature = false;
+            const contents = messages.map((m) => {
+                const parts: any[] = m.parts.map((p) => {
+                    if (p.inlineData) {
+                        return {
+                            inlineData: {
+                                mimeType: p.inlineData.mimeType,
+                                data: p.inlineData.data,
+                            },
+                        };
+                    }
+                    return { ...p };
+                });
+
+                // Only re-attach thoughtSignature when it was issued by the exact same
+                // provider backend (google vs vertex-ai) AND the exact same modelId.
+                // Cross-model or cross-backend signatures are rejected with 400 INVALID_THOUGHT_SIGNATURE.
+                const canAttachSignature =
+                    attachSignatures &&
+                    supportsThinking &&
+                    m.role === 'model' &&
+                    !!m.thoughtSignature &&
+                    m.thoughtSignatureModel === modelId &&
+                    m.thoughtSignatureProviderType === provider.type &&
+                    parts.length > 0;
+
+                if (canAttachSignature) {
+                    parts[parts.length - 1] = {
+                        ...parts[parts.length - 1],
+                        thoughtSignature: m.thoughtSignature,
                     };
+                    attachedAnySignature = true;
                 }
-                return { ...p };
-            });
 
-            // Re-attach preserved thoughtSignature to the last part of prior model turns
-            // for Gemini 3 / 4 multi-turn reasoning continuity.
-            if (supportsThinking && m.role === 'model' && m.thoughtSignature && parts.length > 0) {
-                parts[parts.length - 1] = {
-                    ...parts[parts.length - 1],
-                    thoughtSignature: m.thoughtSignature,
+                return {
+                    role: m.role,
+                    parts,
                 };
-            }
+            });
+            return { contents, attachedAnySignature };
+        };
 
-            return {
-                role: m.role,
-                parts,
-            };
-        });
+        const { contents: geminiContents, attachedAnySignature } = buildGeminiContents(true);
 
         // Vertex AI via /api/proxy (recommended on web to avoid CORS on aiplatform.googleapis.com)
         if (provider.type === 'vertex-ai' && provider.useProxy) {
@@ -132,7 +154,7 @@ export async function* streamGenerateContent(
                 }
             }
 
-            const response = await fetch('/api/proxy', {
+            let response = await fetch('/api/proxy', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -145,7 +167,29 @@ export async function* streamGenerateContent(
 
             if (!response.ok) {
                 const err = await response.text();
-                throw new Error(`API Error: ${response.status} ${response.statusText} - ${err}`);
+                if (response.status === 400 && attachedAnySignature && isThoughtSignatureError(err)) {
+                    console.warn("Thought signature rejected by Vertex AI; retrying without signatures.");
+                    const fallbackPayload = {
+                        ...bodyPayload,
+                        contents: buildGeminiContents(false).contents,
+                    };
+                    response = await fetch('/api/proxy', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'x-target-url': targetUrl,
+                            'x-goog-api-key': provider.apiKey,
+                        },
+                        body: JSON.stringify(fallbackPayload),
+                        signal,
+                    });
+                    if (!response.ok) {
+                        const retryErr = await response.text();
+                        throw new Error(`API Error: ${response.status} ${response.statusText} - ${retryErr}`);
+                    }
+                } else {
+                    throw new Error(`API Error: ${response.status} ${response.statusText} - ${err}`);
+                }
             }
 
             if (!response.body) throw new Error("No response body");
@@ -247,11 +291,25 @@ export async function* streamGenerateContent(
             config.abortSignal = signal;
         }
 
-        const stream = await ai.models.generateContentStream({
-            model: modelId,
-            contents: geminiContents as any,
-            config: config,
-        });
+        let stream;
+        try {
+            stream = await ai.models.generateContentStream({
+                model: modelId,
+                contents: geminiContents as any,
+                config: config,
+            });
+        } catch (err) {
+            if (attachedAnySignature && isThoughtSignatureError(err)) {
+                console.warn("Thought signature rejected by Gemini API; retrying without signatures.");
+                stream = await ai.models.generateContentStream({
+                    model: modelId,
+                    contents: buildGeminiContents(false).contents as any,
+                    config: config,
+                });
+            } else {
+                throw err;
+            }
+        }
 
         for await (const chunk of stream) {
             const parts = (chunk.candidates?.[0]?.content?.parts as any[]) || [];

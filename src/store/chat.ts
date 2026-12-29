@@ -530,6 +530,8 @@ export const handleImportFileAtom = atom(null, (get, set, event: React.ChangeEve
                         thinking: typeof msg.thinking === 'string' && msg.thinking ? msg.thinking : undefined,
                         thinkingDurationMs: typeof msg.thinkingDurationMs === 'number' ? msg.thinkingDurationMs : undefined,
                         thoughtSignature: typeof msg.thoughtSignature === 'string' && msg.thoughtSignature ? msg.thoughtSignature : undefined,
+                        thoughtSignatureModel: typeof msg.thoughtSignatureModel === 'string' ? msg.thoughtSignatureModel : undefined,
+                        thoughtSignatureProviderType: typeof msg.thoughtSignatureProviderType === 'string' ? msg.thoughtSignatureProviderType : undefined,
                         groundingChunks: msg.groundingChunks || undefined,
                         usage: msg.usage || undefined,
                     };

@@ -77,6 +77,8 @@ export const streamAndGetResponseAtom = atom(null, (get, set, { chat, contents, 
                                     thinking: undefined,
                                     thinkingDurationMs: undefined,
                                     thoughtSignature: undefined,
+                                    thoughtSignatureModel: undefined,
+                                    thoughtSignatureProviderType: undefined,
                                     groundingChunks: [],
                                 }
                                 : msg
@@ -133,6 +135,8 @@ export const streamAndGetResponseAtom = atom(null, (get, set, { chat, contents, 
                         messageToUpdate.thinking = currentThinking || undefined;
                         messageToUpdate.thinkingDurationMs = currentThinkingDurationMs;
                         messageToUpdate.thoughtSignature = currentThoughtSignature;
+                        messageToUpdate.thoughtSignatureModel = currentThoughtSignature ? modelId : undefined;
+                        messageToUpdate.thoughtSignatureProviderType = currentThoughtSignature ? provider.type : undefined;
                         messageToUpdate.groundingChunks = currentChunks;
                         if (isFinal && lastUsage) {
                             messageToUpdate.usage = lastUsage;

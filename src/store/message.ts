@@ -106,7 +106,9 @@ export const handleSaveEditAtom = atom(null, (get, set) => {
             newMessages[index] = {
                 ...newMessages[index],
                 parts: newParts,
-                ...(newMessages[index].role === 'model' ? { thoughtSignature: undefined } : {}),
+                ...(newMessages[index].role === 'model'
+                    ? { thoughtSignature: undefined, thoughtSignatureModel: undefined, thoughtSignatureProviderType: undefined }
+                    : {}),
             };
             return { ...chat, messages: newMessages, updatedAt: Date.now() };
         }
