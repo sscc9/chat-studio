@@ -176,16 +176,44 @@
   color: var(--text-secondary);
 }
 
-.thinking-block.is-thinking .thinking-icon {
-  animation: thinking-pulse 1.5s ease-in-out infinite;
+.thinking-spinner {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1.75px solid var(--border-color);
+  border-top-color: var(--text-primary);
+  flex-shrink: 0;
+  animation: thinking-spin 0.85s linear infinite;
 }
 
-@keyframes thinking-pulse {
-  0%, 100% {
-    opacity: 0.4;
+@keyframes thinking-spin {
+  to {
+    transform: rotate(360deg);
   }
-  50% {
-    opacity: 1;
+}
+
+.thinking-label.is-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--text-secondary) 0%,
+    var(--text-secondary) 35%,
+    var(--text-primary) 50%,
+    var(--text-secondary) 65%,
+    var(--text-secondary) 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: thinking-shimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes thinking-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
   }
 }
 
@@ -200,13 +228,10 @@
 
 .thinking-block-content {
   margin-top: 0.5rem;
-  padding: 0.4rem 0.25rem 0.4rem 0.9rem;
+  padding: 0.4rem 0 0.4rem 0.9rem;
   border-left: 2px solid var(--border-color);
   color: var(--text-secondary);
   font-size: 0.875rem;
-  max-height: 420px;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
 }
 
 .thinking-block-content .prose {

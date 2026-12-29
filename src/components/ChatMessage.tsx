@@ -61,7 +61,8 @@ export const ChatMessage = React.memo(({
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const [showMobileActions, setShowMobileActions] = useState(false);
     const [isThinkingExpanded, setIsThinkingExpanded] = useState(false);
-    const userToggledThinkingRef = useRef(false);
+    const [thinkingElapsedSec, setThinkingElapsedSec] = useState(0);
+    const thinkingStartedAtRef = useRef<number | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const messageRef = useRef<HTMLDivElement>(null);
     const scrollRestoreRef = useRef<{ scrollTop: number } | null>(null);
@@ -96,24 +97,27 @@ export const ChatMessage = React.memo(({
     const disableActions = isAnyMessageEditing && !isEditing;
 
     useEffect(() => {
-        userToggledThinkingRef.current = false;
         setIsThinkingExpanded(false);
     }, [index]);
 
     useEffect(() => {
-        if (userToggledThinkingRef.current) return;
-        if (isThinkingInProgress) {
-            setIsThinkingExpanded(true);
-        } else if (hasTextContent && isRegenerating) {
-            setIsThinkingExpanded(false);
+        if (!isThinkingInProgress) {
+            thinkingStartedAtRef.current = null;
+            setThinkingElapsedSec(0);
+            return;
         }
-    }, [isThinkingInProgress, hasTextContent, isRegenerating]);
-
-    useEffect(() => {
-        if (!isRegenerating && !hasThinking) {
-            userToggledThinkingRef.current = false;
+        if (thinkingStartedAtRef.current === null) {
+            thinkingStartedAtRef.current = Date.now();
         }
-    }, [isRegenerating, hasThinking]);
+        const updateElapsed = () => {
+            if (thinkingStartedAtRef.current !== null) {
+                setThinkingElapsedSec(Math.floor((Date.now() - thinkingStartedAtRef.current) / 1000));
+            }
+        };
+        updateElapsed();
+        const timer = window.setInterval(updateElapsed, 500);
+        return () => window.clearInterval(timer);
+    }, [isThinkingInProgress]);
 
     const startEditAndCaptureScroll = () => {
         const scrollContainer = messageRef.current?.closest('.chat-messages');
@@ -229,15 +233,18 @@ export const ChatMessage = React.memo(({
                                 className="thinking-block-toggle"
                                 onClick={(e) => {
                                     e.stopPropagation();
-                                    userToggledThinkingRef.current = true;
                                     setIsThinkingExpanded(prev => !prev);
                                 }}
                                 aria-expanded={isThinkingExpanded}
                             >
-                                <Brain size={14} strokeWidth={1.75} className="thinking-icon" />
-                                <span className="thinking-label">
+                                {isThinkingInProgress ? (
+                                    <span className="thinking-spinner" aria-hidden="true" />
+                                ) : (
+                                    <Brain size={14} strokeWidth={1.75} className="thinking-icon" />
+                                )}
+                                <span className={`thinking-label${isThinkingInProgress ? ' is-shimmer' : ''}`}>
                                     {isThinkingInProgress
-                                        ? '思考中...'
+                                        ? (thinkingElapsedSec > 0 ? `思考中 · ${thinkingElapsedSec} 秒` : '思考中...')
                                         : msg.thinkingDurationMs
                                             ? `思考过程 · ${(msg.thinkingDurationMs / 1000).toFixed(1)} 秒`
                                             : '思考过程'}
