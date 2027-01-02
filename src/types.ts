@@ -83,7 +83,7 @@ export interface ModelConfig {
 export interface ProviderConfig {
     id: string;
     name: string;
-    type: 'google' | 'vertex-ai' | 'openai-compatible' | 'anthropic-compatible';
+    type: 'google' | 'vertex-ai' | 'openai-compatible' | 'anthropic-compatible' | 'chatgpt-local';
     apiKey: string;
     baseUrl?: string;
     models: ModelConfig[];

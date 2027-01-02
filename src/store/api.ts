@@ -19,7 +19,7 @@ export const activeAbortControllerAtom: PrimitiveAtom<AbortController | null> = 
 
 export const isAIReadyAtom = atom((get) => {
     const providers = get(providersAtom);
-    return providers.some(p => p.apiKey && p.apiKey.length > 0);
+    return providers.some(p => p.type === 'chatgpt-local' ? p.models.length > 0 : !!p.apiKey);
 });
 
 // A complex atom that encapsulates the streaming logic and returns the final text

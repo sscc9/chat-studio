@@ -12,5 +12,5 @@ if not exist node_modules (
     exit /b
 )
 
-call npm run dev
+call npm run local
 pause

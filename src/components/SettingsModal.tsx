@@ -24,6 +24,8 @@ import {
 import { providersAtom, isSettingsModalOpenAtom, allModelsAtom, titleModelIdAtom } from '../store';
 import { ProviderConfig, ModelConfig } from '../types';
 import './SettingsModal.css';
+import { localChatGPT } from '../chatgpt';
+import { ChatGPTSettings } from './ChatGPTSettings';
 
 export const SettingsModal = () => {
     const [isOpen, setIsOpen] = useAtom(isSettingsModalOpenAtom);
@@ -69,6 +71,14 @@ export const SettingsModal = () => {
         }
     }, [isOpen]);
 
+    useEffect(() => {
+        if (localChatGPT && location.search === '?chatgpt') {
+            history.replaceState(null, '', location.pathname);
+            setSelectedProviderId('chatgpt-local');
+            setMobileView('detail');
+            setIsOpen(true);
+        }
+    }, []);
     if (!isOpen) return null;
 
     const handleAddProvider = (type: 'google' | 'vertex-ai' | 'openai-compatible' | 'anthropic-compatible') => {
@@ -192,7 +202,11 @@ export const SettingsModal = () => {
                                 <ChevronRight className="provider-item-chevron mobile-only" size={18} strokeWidth={1.75} />
                             </div>
                             <div className="settings-sidebar-divider"></div>
-                            {providers.map(p => (
+                            {localChatGPT && <button className={`settings-provider-item ${selectedProviderId === 'chatgpt-local' ? 'active' : ''}`}
+                                onClick={() => { setSelectedProviderId('chatgpt-local'); setIsAddingProvider(false); setMobileView('detail'); }}>
+                                <Cpu size={16}/> ChatGPT 会员
+                            </button>}
+                            {providers.filter(p => p.type !== 'chatgpt-local').map(p => (
                                 <div
                                     key={p.id}
                                     className={`settings-provider-item ${selectedProviderId === p.id ? 'active' : ''}`}
@@ -288,6 +302,8 @@ export const SettingsModal = () => {
                                     </div>
                                 </div>
                             </div>
+                        ) : localChatGPT && selectedProviderId === 'chatgpt-local' ? (
+                            <ChatGPTSettings />
                         ) : selectedProvider ? (
                             <>
                                 <div className="settings-form-group">

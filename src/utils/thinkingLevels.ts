@@ -46,6 +46,14 @@ export function getModelThinkingSpec(
 ): ModelThinkingSpec {
     const id = (modelId || '').trim().toLowerCase();
 
+    if (providerType === 'chatgpt-local' && id === 'gpt-6.3-astra') {
+        return {
+            supported: true,
+            levels: ['LOW', 'MEDIUM', 'HIGH', 'XHIGH', 'MAX'],
+            defaultLabel: '中',
+        };
+    }
+
     if (providerType === 'anthropic-compatible') {
         // MiniMax-M3 does not support effort tuning
         if (/(^|\/)minimax-m3($|[^.\d])/.test(id)) {
@@ -207,7 +215,8 @@ export function getThinkingLevelChoices(
         ...spec.levels.map((level) => ({
             value: level,
             label: LEVEL_META[level].label,
-            title: LEVEL_META[level].title,
+            title: providerType === 'chatgpt-local' && level === 'XHIGH'
+                ? '超高思考深度 (XHIGH)' : LEVEL_META[level].title,
         })),
     ];
 }

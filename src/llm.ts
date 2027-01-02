@@ -4,6 +4,7 @@
  */
 
 import { GoogleGenAI } from "@google/genai";
+import { localChatGPT, chatGPTStream } from './chatgpt';
 import { Message, ProviderConfig, TokenUsage, ThinkingLevelOption } from "./types";
 import { resolveThinkingLevel, supportsGeminiThinkingSummary } from "./utils/thinkingLevels";
 
@@ -52,7 +53,9 @@ export async function* streamGenerateContent(
     thinkingLevel?: ThinkingLevelOption,
     includeThoughts: boolean = true
 ): AsyncGenerator<GenerationChunk, void, unknown> {
-    if (provider.type === 'google' || provider.type === 'vertex-ai') {
+    if (localChatGPT && provider.type === 'chatgpt-local') {
+        yield* chatGPTStream(modelId, messages, systemInstruction, signal, thinkingLevel);
+    } else if (provider.type === 'google' || provider.type === 'vertex-ai') {
         const supportsThinking = supportsGeminiThinkingSummary(provider.type, modelId);
         const resolvedThinkingLevel = resolveThinkingLevel(provider.type, modelId, thinkingLevel);
         const thinkingConfig: Record<string, any> = {};
